@@ -13,10 +13,10 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="format-detection" content="telephone=no" />
 
-  <link rel="manifest" href="./manifest.json?v=1.5.5" />
+  <link rel="manifest" href="./manifest.json?v=1.6.0" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.5.5" />
+  <link rel="stylesheet" href="./styles.css?v=1.6.0" />
 </head>
 <body>
   <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
@@ -41,7 +41,7 @@
           <img src="./icon-192.png" alt="C.執勤員管制" />
         </div>
         <div>
-          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.5.5</span></h1>
+          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.6.0</span></h1>
           <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆</p>
           <div class="creator-tag-mobile" style="margin-top:1px;">© 由 宮驍衛 製作</div>
         </div>
@@ -83,8 +83,11 @@
       <button type="button" class="nav-tab" data-tab="table3">
         🗓️ 表3：詳細任務管制月曆
       </button>
+      <button type="button" class="nav-tab" data-tab="students">
+        👥 學員名冊 <span class="tab-pill" id="tabCountStudents">0</span>
+      </button>
       <button type="button" class="nav-tab" data-tab="settings">
-        ⚙️ 學員 / 路線庫與設定
+        ⚙️ 路線庫與設定
       </button>
     </div>
   </nav>
@@ -93,23 +96,27 @@
   <nav class="mobile-bottom-nav" aria-label="行動版主選單">
     <button type="button" class="m-nav-item active" data-tab="workbench">
       <span class="m-icon">📝</span>
-      <span>登錄/明細</span>
+      <span>登錄</span>
     </button>
     <button type="button" class="m-nav-item" data-tab="table1">
       <span class="m-icon">🚗</span>
-      <span>表1交通</span>
+      <span>表1</span>
     </button>
     <button type="button" class="m-nav-item" data-tab="table2">
       <span class="m-icon">📅</span>
-      <span>表2簡曆</span>
+      <span>表2</span>
     </button>
     <button type="button" class="m-nav-item" data-tab="table3">
       <span class="m-icon">🗓️</span>
-      <span>表3詳曆</span>
+      <span>表3</span>
+    </button>
+    <button type="button" class="m-nav-item" data-tab="students">
+      <span class="m-icon">👥</span>
+      <span>學員</span>
     </button>
     <button type="button" class="m-nav-item" data-tab="settings">
       <span class="m-icon">⚙️</span>
-      <span>設定/名冊</span>
+      <span>設定</span>
     </button>
   </nav>
 
@@ -682,7 +689,114 @@
     </section>
 
     <!-- =====================================================================
-         分頁 5：學員名冊、常用路線庫與系統設定
+         分頁 5：👥 學員名冊與詳細資料建檔（獨立功能分頁，支援系統連動與搜尋）
+         ===================================================================== -->
+    <section class="tab-panel" id="panel-students">
+      <div class="students-layout-grid">
+        <!-- 左側：學員完整資料建檔 / 修改表單 -->
+        <div class="card" id="studentDirCard">
+          <div class="card-header">
+            <h2 class="card-title" id="studentFormCardTitle">👥 學員名冊與詳細資料建檔</h2>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnCancelEditStudent" style="display:none;">↩ 取消編輯</button>
+          </div>
+          <form id="studentDirForm" onsubmit="return false;">
+            <input type="hidden" id="editStudentId" value="" />
+
+            <div class="form-section">
+              <div class="form-section-title">👤 基本資料（按 Enter 可跳下一欄，多行欄按 Enter 換行）</div>
+              <div class="form-row-3">
+                <div class="form-group">
+                  <label for="newStName">學員姓名 *</label>
+                  <input type="text" id="newStName" class="form-control" placeholder="輸入學員姓名" />
+                </div>
+                <div class="form-group">
+                  <label for="newStAge">年齡</label>
+                  <input type="text" inputmode="numeric" id="newStAge" class="form-control" placeholder="如：32" />
+                </div>
+                <div class="form-group">
+                  <label for="newStOccupation">職業</label>
+                  <input type="text" id="newStOccupation" class="form-control" placeholder="如：工程師 / 攝影師" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="newStClass">報名班別（與系統班別連動）</label>
+                  <select id="newStClass" class="form-control"></select>
+                </div>
+                <div class="form-group">
+                  <label for="newStArea">常用教學區域</label>
+                  <input type="text" id="newStArea" class="form-control" placeholder="如：中彰 / 麻糍埔" value="中彰" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="newStCourse">報名課程（可按 Enter 換行）</label>
+                <textarea id="newStCourse" class="form-control" rows="2" placeholder="如：專業高級 Ia 17堂課 / 團體實操班"></textarea>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <div class="form-section-title">📅 上課日期 & 🏅 報考資訊（自動連動系統任務紀錄）</div>
+              <div class="form-group">
+                <label for="newStClassDatesNote">上課日期（下方藍框為系統自動連動紀錄，此框可自由補充修改）</label>
+                <div class="st-linked-preview-box" id="stLinkedClassDatesPreview">輸入或編輯學員後，會自動顯示系統中所有教學上課日期</div>
+                <textarea id="newStClassDatesNote" class="form-control" rows="2" placeholder="可手動補充上課日期或堂數備註（按 Enter 換行）..."></textarea>
+              </div>
+              <div class="form-group" style="margin-top:8px;">
+                <label for="newStExamInfoNote">報考資訊（下方紫框為系統自動連動陪考紀錄，此框可自由補充修改）</label>
+                <div class="st-linked-preview-box exam" id="stLinkedExamInfoPreview">輸入或編輯學員後，會自動顯示系統中所有陪考與報考級別紀錄</div>
+                <textarea id="newStExamInfoNote" class="form-control" rows="2" placeholder="可手動補充報考梯次、考場、通過狀態（按 Enter 換行）..."></textarea>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <div class="form-section-title">
+                <span>🪪 擁有的證照（點選多選，可客製化新增選項）</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="btnResetLicenseOptions" style="padding:2px 8px; font-size:0.74rem;">↺ 預設證照</button>
+              </div>
+              <div class="quick-chips" id="stLicensesPicker" style="margin-bottom:8px;"></div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input type="text" id="newLicenseOptionInput" class="form-control" style="min-height:36px; font-size:0.86rem;" placeholder="新增自訂證照名稱（如：民航局高級G1）..." />
+                <button type="button" class="btn btn-sm btn-secondary" id="btnAddLicenseOption" style="white-space:nowrap;">+ 新增證照選項</button>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="newStDetails">📝 備註（電話、學習狀況、其他紀錄，可按 Enter 換行）</label>
+                <textarea id="newStDetails" class="form-control" rows="3" placeholder="如：0912-345678 / 學習進度良好..."></textarea>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:8px; margin-top:12px;">
+              <button type="button" class="btn btn-primary" id="btnAddStudentDir" style="flex:1; padding:11px;">+ 新增學員資料</button>
+              <button type="button" class="btn btn-secondary" id="btnClearStudentForm">清空欄位</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 右側：學員名冊搜尋與完整清單 -->
+        <div class="card" id="studentListCard">
+          <div class="card-header">
+            <h2 class="card-title">📋 學員名冊清單 <span class="tab-pill" id="studentCountBadge" style="background:#e2e8f0; color:#334155;">0人</span></h2>
+            <button type="button" class="btn btn-sm btn-undo" data-undo-action="1" disabled>↩ 回復</button>
+          </div>
+          <div class="form-row" style="margin-bottom:12px;">
+            <div class="form-group">
+              <input type="search" id="studentSearchInput" class="form-control" placeholder="🔍 搜尋學員姓名、職業、課程、證照、備註..." />
+            </div>
+            <div class="form-group">
+              <select id="studentFilterClass" class="form-control">
+                <option value="all">全部班別</option>
+              </select>
+            </div>
+          </div>
+          <div id="studentsDirCards"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         分頁 6：常用路線庫與系統設定
          ===================================================================== -->
     <section class="tab-panel" id="panel-settings">
       <div class="settings-grid">
@@ -834,48 +948,6 @@
           </div>
         </div>
 
-        <!-- 3. 學員名冊與詳細資料管理 (支援新增、編輯、刪除) -->
-        <div class="card" id="studentDirCard" style="grid-column: 1 / -1;">
-          <div class="card-header">
-            <h2 class="card-title" id="studentFormCardTitle">👥 學員名冊與詳細資料建檔</h2>
-            <button type="button" class="btn btn-sm btn-secondary" id="btnCancelEditStudent" style="display:none;">↩ 取消編輯</button>
-          </div>
-          <div class="form-section">
-            <input type="hidden" id="editStudentId" value="" />
-            <div class="form-row-3">
-              <div class="form-group">
-                <label>學員姓名 *</label>
-                <input type="text" id="newStName" class="form-control" placeholder="輸入學員姓名" />
-              </div>
-              <div class="form-group">
-                <label>教學性質 / 班別</label>
-                <select id="newStClass" class="form-control">
-                  <option value="團體班">團體班</option>
-                  <option value="團體班經濟班">團體班經濟班</option>
-                  <option value="1V1班">1V1班</option>
-                  <option value="1V1eco班">1V1eco班</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label>常用教學區域</label>
-                <input type="text" id="newStArea" class="form-control" placeholder="如：中彰 / 麻糍埔" value="中彰" />
-              </div>
-            </div>
-            <div class="form-row" style="align-items:end;">
-              <div class="form-group">
-                <label>學員詳細資料（電話、報考證照級別、總堂數、備註）</label>
-                <input type="text" id="newStDetails" class="form-control" placeholder="如：0912-345678 / 報考 Ia(姿態) 17堂課" />
-              </div>
-              <div class="form-group" style="display:flex; justify-content:flex-end;">
-                <button type="button" class="btn btn-primary" id="btnAddStudentDir" style="width:100%;">+ 新增 / 更新學員</button>
-              </div>
-            </div>
-          </div>
-          <div style="max-height:320px; overflow-y:auto;">
-            <table class="simple-table" id="studentsDirTable"></table>
-          </div>
-        </div>
-
         <!-- 3.4 自訂教學 / 陪考班別設定 -->
         <div class="card" id="classTypesCard" style="grid-column: 1 / -1;">
           <div class="card-header">
@@ -1005,7 +1077,7 @@
         <!-- 4. 系統版本與版權宣告資訊 -->
         <div class="card" style="grid-column: 1 / -1; text-align:center; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
           <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:4px;">
-            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.5.5</span>
+            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.6.0</span>
           </div>
           <div style="font-size:0.9rem; font-weight:700; color:#334155; margin-bottom:10px;">
             版權宣告：© 2026 由 <strong>宮驍衛</strong> 製作 ｜ All Rights Reserved. 版權所有
@@ -1022,7 +1094,7 @@
   <footer class="app-footer">
     <div class="app-footer-inner">
       <div>
-        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.5.5</strong>
+        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.6.0</strong>
       </div>
       <div>
         © 2026 <span class="copyright-highlight">由 宮驍衛 製作</span> ｜ 版權所有 All Rights Reserved.
@@ -1420,8 +1492,8 @@
   <!-- 訊息提示 Toast -->
   <div class="toast-box" id="toastBox"></div>
 
-  <script src="./data.js?v=1.5.5"></script>
-  <script src="./canvas-export.js?v=1.5.5"></script>
-  <script src="./app.js?v=1.5.5"></script>
+  <script src="./data.js?v=1.6.0"></script>
+  <script src="./canvas-export.js?v=1.6.0"></script>
+  <script src="./app.js?v=1.6.0"></script>
 </body>
 </html>

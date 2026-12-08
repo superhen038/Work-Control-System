@@ -1,5 +1,5 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v1.5.0)
+   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v1.6.0)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -36,6 +36,19 @@ const DEFAULT_EXAM_LEVELS = [
 const DEFAULT_EXAM_MODES = [
   "定位模式",
   "姿態模式"
+];
+
+const DEFAULT_LICENSE_OPTIONS = [
+  "普通操作證",
+  "專業基本級 I",
+  "專業高級 Ia",
+  "專業高級 Ib",
+  "專業高級 Ic",
+  "G1",
+  "G2",
+  "G3",
+  "專業高級 II",
+  "專業高級 III"
 ];
 
 const TEACHING_TIME_SLOTS = [
@@ -98,6 +111,7 @@ const DEFAULT_SETTINGS = {
   examModes: [...DEFAULT_EXAM_MODES],
   examClassDisplayMode: "short", // 'short' (自訂縮寫) | 'full' (完整班別) | 'none' (不顯示)
   examClassShortMap: { ...EXAM_CLASS_SHORT },
+  licenseOptions: [...DEFAULT_LICENSE_OPTIONS],
   categoryIcons: { ...DEFAULT_CATEGORY_ICONS },
   colors: { ...DEFAULT_COLORS },
   headers: JSON.parse(JSON.stringify(DEFAULT_HEADERS))
@@ -729,6 +743,7 @@ function normalizeLoadedDb(parsed) {
     examModes: Array.isArray(s.examModes) && s.examModes.length > 0 ? s.examModes : [...DEFAULT_EXAM_MODES],
     examClassDisplayMode: s.examClassDisplayMode || "short",
     examClassShortMap: { ...EXAM_CLASS_SHORT, ...(s.examClassShortMap || {}) },
+    licenseOptions: Array.isArray(s.licenseOptions) && s.licenseOptions.length > 0 ? s.licenseOptions : [...DEFAULT_LICENSE_OPTIONS],
     categoryIcons: { ...DEFAULT_CATEGORY_ICONS, ...(s.categoryIcons || {}) },
     colors: { ...DEFAULT_COLORS, ...(s.colors || {}) },
     headers: {

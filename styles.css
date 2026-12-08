@@ -2221,3 +2221,139 @@ textarea.form-control {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   v1.6.0 獨立「學員名冊」分頁樣式（雙欄佈局、系統連動預覽、客製證照選取、學員卡片）
+   ========================================================================== */
+.students-layout-grid {
+  display: grid;
+  grid-template-columns: minmax(340px, 470px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .students-layout-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.st-linked-preview-box {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.78rem;
+  color: #1e3a8a;
+  margin-bottom: 6px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.st-linked-preview-box.exam {
+  background: #faf5ff;
+  border-color: #d8b4fe;
+  color: #581c87;
+}
+
+.license-pick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s;
+}
+
+.license-pick-chip.selected {
+  background: #0f62fe;
+  border-color: #0f62fe;
+  color: #ffffff;
+}
+
+.license-del-x {
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.75;
+  font-weight: 900;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 0.75rem;
+}
+
+.student-crm-card {
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.student-crm-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--border-light);
+}
+
+.student-crm-name {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.student-crm-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.student-crm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  font-size: 0.83rem;
+  color: #334155;
+  line-height: 1.5;
+}
+
+.student-crm-row-full {
+  grid-column: 1 / -1;
+}
+
+.student-crm-label {
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.st-lic-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 0.75rem;
+  font-weight: 700;
+  margin: 2px 4px 2px 0;
+}
+
+@media (max-width: 600px) {
+  .student-crm-grid {
+    grid-template-columns: 1fr;
+  }
+}

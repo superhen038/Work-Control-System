@@ -1,12 +1,12 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.5.0)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.6.0)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.5.5";
+  const APP_VERSION = "1.6.0";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -18,6 +18,9 @@
   let presetRouteMode = "roundtrip";
   let listFilter = "all";
   let searchKeyword = "";
+  let studentSearchQuery = "";
+  let studentFilterClassVal = "all";
+  let selectedFormLicenses = new Set();
   let copySourceTaskId = null;
   let copySourceDate = null;
 
@@ -302,6 +305,57 @@
     }
   }
 
+  function getLicenseOptionsList() {
+    return db.settings && Array.isArray(db.settings.licenseOptions) && db.settings.licenseOptions.length > 0
+      ? db.settings.licenseOptions
+      : DEFAULT_LICENSE_OPTIONS;
+  }
+
+  function getStudentLinkedHistory(studentName) {
+    const target = (studentName || "").trim();
+    if (!target) return { classRecords: [], examRecords: [] };
+    const classRecords = [];
+    const examRecords = [];
+
+    const sortedTasks = [...db.tasks].sort((a, b) => {
+      if (a.date !== b.date) return (a.date || "").localeCompare(b.date || "");
+      return (a.startTime || "").localeCompare(b.startTime || "");
+    });
+
+    sortedTasks.forEach((t) => {
+      const timeRange = t.startTime ? `${t.startTime}${t.endTime ? "~" + t.endTime : ""}` : "";
+      if (t.category === "teaching" && Array.isArray(t.studentsList)) {
+        t.studentsList.forEach((s) => {
+          if ((s.name || "").trim() === target || (s.name || "").includes(target)) {
+            classRecords.push({
+              date: t.date,
+              dateLabel: formatDateSlashWithWeekday(t.date),
+              timeRange,
+              area: t.teachingArea || "",
+              classType: s.classType || "",
+              detail: s.detail || ""
+            });
+          }
+        });
+      } else if (t.category === "exam" && Array.isArray(t.examinees)) {
+        t.examinees.forEach((ex) => {
+          if ((ex.name || "").trim() === target || (ex.name || "").includes(target)) {
+            examRecords.push({
+              date: t.date,
+              dateLabel: formatDateSlashWithWeekday(t.date),
+              timeRange,
+              venue: t.examVenue || "",
+              classType: ex.classType || "",
+              detail: formatExamineeDetailText(ex)
+            });
+          }
+        });
+      }
+    });
+
+    return { classRecords, examRecords };
+  }
+
   function getExamLevelsList() {
     const lv = db.settings && Array.isArray(db.settings.examLevels) && db.settings.examLevels.length > 0
       ? db.settings.examLevels
@@ -472,6 +526,7 @@
     bindHeaderAndTabs();
     bindMobileWorkbenchAndZoom();
     bindFormEvents();
+    bindStudentsEvents();
     bindSettingsEvents();
     bindClearDemoModal();
     bindHeaderEditModal();
@@ -507,6 +562,7 @@
 
     setGlobalMonth(currentMonth, true);
     resetRoutePresetForm();
+    resetStudentDirForm();
     clearAllFormInputsCleanly(false);
     renderAll();
 
@@ -2886,6 +2942,7 @@
     renderTable1();
     renderTable2();
     renderTable3();
+    renderStudentsTab();
     renderSettingsTab();
     requestAnimationFrame(applyMobileReportZoom);
   }
@@ -4138,15 +4195,104 @@
     $("routePresetCard").scrollIntoView({ behavior: "smooth" });
   }
 
+  function updateStudentLinkedPreview(studentName) {
+    const classBox = $("stLinkedClassDatesPreview");
+    const examBox = $("stLinkedExamInfoPreview");
+    if (!classBox || !examBox) return;
+
+    const name = (studentName || "").trim();
+    if (!name) {
+      classBox.textContent = "輸入或編輯學員後，會自動顯示系統中所有教學上課日期";
+      examBox.textContent = "輸入或編輯學員後，會自動顯示系統中所有陪考與報考級別紀錄";
+      return;
+    }
+
+    const { classRecords, examRecords } = getStudentLinkedHistory(name);
+    if (classRecords.length > 0) {
+      classBox.textContent =
+        `🔗 系統自動連動上課紀錄（共 ${classRecords.length} 堂）：\n` +
+        classRecords
+          .map((r) => `・${r.dateLabel} ${r.timeRange} [${r.area}] ${r.classType} ${r.detail}`.trim())
+          .join("\n");
+    } else {
+      classBox.textContent = "🔗 系統中目前尚無此學員的教學上課紀錄（於「任務登錄」新增後會自動連動顯示）";
+    }
+
+    if (examRecords.length > 0) {
+      examBox.textContent =
+        `🔗 系統自動連動陪考紀錄（共 ${examRecords.length} 場）：\n` +
+        examRecords
+          .map((r) => `・${r.dateLabel} ${r.timeRange} ${r.venue ? `[${r.venue}]` : ""} (${r.classType}) ${r.detail}`.trim())
+          .join("\n");
+    } else {
+      examBox.textContent = "🔗 系統中目前尚無此學員的陪考紀錄（於「3.陪考」新增後會自動連動顯示）";
+    }
+  }
+
+  function renderStudentLicensesPicker() {
+    const wrap = $("stLicensesPicker");
+    if (!wrap) return;
+    const options = getLicenseOptionsList();
+    wrap.innerHTML = options
+      .map((lic, idx) => {
+        const isSel = selectedFormLicenses.has(lic);
+        return `
+          <span class="license-pick-chip ${isSel ? "selected" : ""}" data-toggle-lic="${escapeHtml(lic)}">
+            <span>${isSel ? "✓ " : ""}${escapeHtml(lic)}</span>
+            <button type="button" class="license-del-x" data-del-lic-opt="${idx}" title="移除此證照選項">✕</button>
+          </span>
+        `;
+      })
+      .join("");
+
+    wrap.querySelectorAll("[data-toggle-lic]").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        if (e.target && e.target.closest("[data-del-lic-opt]")) return;
+        const val = el.dataset.toggleLic;
+        if (selectedFormLicenses.has(val)) selectedFormLicenses.delete(val);
+        else selectedFormLicenses.add(val);
+        renderStudentLicensesPicker();
+      });
+    });
+
+    wrap.querySelectorAll("[data-del-lic-opt]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const i = Number(btn.dataset.delLicOpt);
+        const cur = [...getLicenseOptionsList()];
+        if (cur.length <= 1) {
+          showToast("至少需保留一個證照選項");
+          return;
+        }
+        const removed = cur[i];
+        pushUndoSnapshot(`移除證照選項 ${removed}`);
+        cur.splice(i, 1);
+        selectedFormLicenses.delete(removed);
+        db.settings.licenseOptions = cur;
+        saveDatabase(db);
+        renderStudentLicensesPicker();
+        showToast(`🗑️ 已移除證照選項「${removed}」`);
+      });
+    });
+  }
+
   function resetStudentDirForm() {
     $("editStudentId").value = "";
     $("studentFormCardTitle").textContent = "👥 學員名冊與詳細資料建檔";
-    $("btnAddStudentDir").textContent = "+ 新增 / 更新學員";
+    $("btnAddStudentDir").textContent = "+ 新增學員資料";
     $("btnCancelEditStudent").style.display = "none";
     $("newStName").value = "";
-    $("newStClass").innerHTML = buildClassTypeOptionsHtml(getClassTypesList()[0] || "團體班");
+    $("newStAge").value = "";
+    $("newStOccupation").value = "";
+    $("newStClass").innerHTML = buildClassTypeOptionsHtml(getClassTypesList()[0] || "團體班", false);
     $("newStArea").value = "中彰";
+    $("newStCourse").value = "";
+    $("newStClassDatesNote").value = "";
+    $("newStExamInfoNote").value = "";
     $("newStDetails").value = "";
+    selectedFormLicenses = new Set();
+    renderStudentLicensesPicker();
+    updateStudentLinkedPreview("");
   }
 
   function startEditStudentDir(stId) {
@@ -4157,11 +4303,276 @@
     $("btnAddStudentDir").textContent = "💾 儲存學員修改";
     $("btnCancelEditStudent").style.display = "inline-flex";
     $("newStName").value = st.name || "";
-    $("newStClass").innerHTML = buildClassTypeOptionsHtml(st.classType || getClassTypesList()[0]);
+    $("newStAge").value = st.age || "";
+    $("newStOccupation").value = st.occupation || "";
+    $("newStClass").innerHTML = buildClassTypeOptionsHtml(st.classType || getClassTypesList()[0], true);
     $("newStArea").value = st.defaultArea || "";
+    $("newStCourse").value = st.course || "";
+    $("newStClassDatesNote").value = st.classDatesNote || "";
+    $("newStExamInfoNote").value = st.examInfoNote || "";
     $("newStDetails").value = st.details || "";
+    selectedFormLicenses = new Set(Array.isArray(st.ownedLicenses) ? st.ownedLicenses : []);
+    renderStudentLicensesPicker();
+    updateStudentLinkedPreview(st.name || "");
     $("studentDirCard").scrollIntoView({ behavior: "smooth", block: "start" });
     $("newStName").focus();
+  }
+
+  function renderStudentsTab() {
+    const totalCount = db.students.length;
+    if ($("tabCountStudents")) $("tabCountStudents").textContent = `${totalCount}人`;
+
+    // 同步篩選班別下拉選單
+    const filterSel = $("studentFilterClass");
+    if (filterSel) {
+      const classes = getClassTypesList();
+      const prev = studentFilterClassVal;
+      filterSel.innerHTML =
+        `<option value="all">全部班別</option>` +
+        classes.map((c) => `<option value="${escapeHtml(c)}" ${c === prev ? "selected" : ""}>${escapeHtml(c)}</option>`).join("");
+    }
+
+    renderStudentLicensesPicker();
+
+    const container = $("studentsDirCards");
+    if (!container) return;
+
+    const q = (studentSearchQuery || "").trim().toLowerCase();
+    const filtered = db.students.filter((s) => {
+      if (studentFilterClassVal !== "all" && s.classType !== studentFilterClassVal) return false;
+      if (!q) return true;
+      const hay = [
+        s.name,
+        s.age,
+        s.occupation,
+        s.classType,
+        s.defaultArea,
+        s.course,
+        s.classDatesNote,
+        s.examInfoNote,
+        ...(Array.isArray(s.ownedLicenses) ? s.ownedLicenses : []),
+        s.details
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+
+    if ($("studentCountBadge")) {
+      $("studentCountBadge").textContent = q || studentFilterClassVal !== "all"
+        ? `符合 ${filtered.length} / ${totalCount} 人`
+        : `共 ${totalCount} 人`;
+    }
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div style="text-align:center; padding:32px 16px; color:var(--text-muted); font-size:0.9rem;">
+          ${totalCount === 0 ? "目前名冊尚無學員資料，請於左側新增第一位學員。" : "找不到符合搜尋條件的學員，請嘗試其他關鍵字。"}
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = filtered
+      .map((s) => {
+        const { classRecords, examRecords } = getStudentLinkedHistory(s.name);
+        const linkedClassText = classRecords.length > 0
+          ? classRecords.map((r) => `${r.dateLabel.split(" ")[0]}${r.detail ? "(" + r.detail + ")" : ""}`).join("、")
+          : "";
+        const linkedExamText = examRecords.length > 0
+          ? examRecords.map((r) => `${r.dateLabel.split(" ")[0]} ${r.detail || r.venue}`).join("；")
+          : "";
+
+        const licHtml = Array.isArray(s.ownedLicenses) && s.ownedLicenses.length > 0
+          ? s.ownedLicenses.map((l) => `<span class="st-lic-badge">${escapeHtml(l)}</span>`).join("")
+          : `<span style="color:#94a3b8;">未填寫</span>`;
+
+        const metaTags = [
+          s.classType ? `<span class="cat-badge teaching">${escapeHtml(s.classType)}</span>` : "",
+          s.defaultArea ? `<span>📍 ${escapeHtml(s.defaultArea)}</span>` : "",
+          s.age ? `<span>🎂 ${escapeHtml(s.age)}歲</span>` : "",
+          s.occupation ? `<span>💼 ${escapeHtml(s.occupation)}</span>` : ""
+        ]
+          .filter(Boolean)
+          .join("");
+
+        return `
+          <div class="student-crm-card">
+            <div class="student-crm-head">
+              <div>
+                <div class="student-crm-name">${escapeHtml(s.name)}</div>
+                <div class="student-crm-meta">${metaTags}</div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-sm btn-secondary" data-edit-st="${s.id}">✏️ 編輯</button>
+                <button type="button" class="btn btn-sm btn-danger" data-del-st="${s.id}">🗑️ 刪除</button>
+              </div>
+            </div>
+            <div class="student-crm-grid">
+              <div class="student-crm-row-full">
+                <span class="student-crm-label">📚 報名課程：</span>
+                <span style="white-space:pre-line;">${escapeHtml(s.course || "—")}</span>
+              </div>
+              <div class="student-crm-row-full">
+                <span class="student-crm-label">📅 上課日期：</span>
+                ${linkedClassText ? `<span style="color:#1d4ed8; font-weight:700;">[系統連動 ${classRecords.length}堂] ${escapeHtml(linkedClassText)}</span>` : ""}
+                ${s.classDatesNote ? `<div style="white-space:pre-line; margin-top:2px;">${escapeHtml(s.classDatesNote)}</div>` : (!linkedClassText ? "—" : "")}
+              </div>
+              <div class="student-crm-row-full">
+                <span class="student-crm-label">🏅 報考資訊：</span>
+                ${linkedExamText ? `<span style="color:#7e22ce; font-weight:700;">[系統連動] ${escapeHtml(linkedExamText)}</span>` : ""}
+                ${s.examInfoNote ? `<div style="white-space:pre-line; margin-top:2px;">${escapeHtml(s.examInfoNote)}</div>` : (!linkedExamText ? "—" : "")}
+              </div>
+              <div class="student-crm-row-full">
+                <span class="student-crm-label">🪪 擁有證照：</span>
+                ${licHtml}
+              </div>
+              <div class="student-crm-row-full">
+                <span class="student-crm-label">📝 備註：</span>
+                <span style="white-space:pre-line;">${escapeHtml(s.details || "—")}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    container.querySelectorAll("[data-edit-st]").forEach((b) =>
+      b.addEventListener("click", () => startEditStudentDir(b.dataset.editSt))
+    );
+    container.querySelectorAll("[data-del-st]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const st = db.students.find((x) => x.id === b.dataset.delSt);
+        if (!st) return;
+        if (!confirm(`確定要刪除學員「${st.name}」的名冊資料嗎？`)) return;
+        pushUndoSnapshot(`刪除學員 ${st.name}`);
+        db.students = db.students.filter((s) => s.id !== b.dataset.delSt);
+        if ($("editStudentId").value === b.dataset.delSt) {
+          resetStudentDirForm();
+        }
+        saveDatabase(db);
+        renderAll();
+        showToast(`🗑️ 已刪除學員「${st.name}」`);
+      })
+    );
+  }
+
+  function bindStudentsEvents() {
+    // 表單內單行欄位按 Enter 跳下一欄；textarea 按 Enter 自然換行，絕不誤觸送出
+    $("studentDirForm").addEventListener("submit", (e) => e.preventDefault());
+    $("studentDirForm").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) {
+        const tag = (e.target.tagName || "").toUpperCase();
+        if (tag === "TEXTAREA" || e.target.type === "button" || e.target.id === "newLicenseOptionInput") {
+          return;
+        }
+        e.preventDefault();
+        const focusables = Array.from(
+          $("studentDirForm").querySelectorAll("input:not([type='hidden']):not(:disabled), select:not(:disabled), textarea:not(:disabled)")
+        ).filter((el) => el.offsetParent !== null && el.id !== "newLicenseOptionInput");
+        const idx = focusables.indexOf(e.target);
+        if (idx >= 0 && idx + 1 < focusables.length) {
+          focusables[idx + 1].focus();
+        }
+      }
+    });
+
+    $("newStName").addEventListener("input", (e) => {
+      updateStudentLinkedPreview(e.target.value);
+    });
+
+    $("btnCancelEditStudent").addEventListener("click", resetStudentDirForm);
+    $("btnClearStudentForm").addEventListener("click", resetStudentDirForm);
+
+    $("btnAddLicenseOption").addEventListener("click", () => {
+      const val = $("newLicenseOptionInput").value.trim();
+      if (!val) {
+        showToast("請輸入要新增的證照名稱");
+        return;
+      }
+      const cur = [...getLicenseOptionsList()];
+      if (!cur.includes(val)) {
+        pushUndoSnapshot(`新增證照選項 ${val}`);
+        cur.push(val);
+        db.settings.licenseOptions = cur;
+        saveDatabase(db);
+      }
+      selectedFormLicenses.add(val);
+      $("newLicenseOptionInput").value = "";
+      renderStudentLicensesPicker();
+      showToast(`✅ 已新增並勾選證照「${val}」`);
+    });
+
+    $("newLicenseOptionInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        $("btnAddLicenseOption").click();
+      }
+    });
+
+    $("btnResetLicenseOptions").addEventListener("click", () => {
+      pushUndoSnapshot("恢復預設證照清單");
+      db.settings.licenseOptions = [...DEFAULT_LICENSE_OPTIONS];
+      saveDatabase(db);
+      renderStudentLicensesPicker();
+      showToast("↺ 已恢復預設證照選項清單");
+    });
+
+    $("btnAddStudentDir").addEventListener("click", () => {
+      const name = $("newStName").value.trim();
+      if (!name) {
+        showToast("請輸入學員姓名");
+        $("newStName").focus();
+        return;
+      }
+      const editingStId = $("editStudentId").value;
+      const payload = {
+        name,
+        age: $("newStAge").value.trim(),
+        occupation: $("newStOccupation").value.trim(),
+        classType: $("newStClass").value,
+        defaultArea: $("newStArea").value.trim(),
+        course: $("newStCourse").value.trim(),
+        classDatesNote: $("newStClassDatesNote").value.trim(),
+        examInfoNote: $("newStExamInfoNote").value.trim(),
+        ownedLicenses: Array.from(selectedFormLicenses),
+        details: $("newStDetails").value.trim()
+      };
+
+      pushUndoSnapshot(editingStId ? `編輯學員 ${name}` : `新增/更新學員 ${name}`);
+
+      if (editingStId) {
+        const target = db.students.find((s) => s.id === editingStId);
+        if (target) {
+          Object.assign(target, payload);
+        } else {
+          db.students.push({ id: editingStId, phone: "", ...payload });
+        }
+      } else {
+        const existing = db.students.find((s) => s.name === name);
+        if (existing) {
+          Object.assign(existing, payload);
+        } else {
+          db.students.push({ id: uid("st"), phone: "", ...payload });
+        }
+      }
+
+      resetStudentDirForm();
+      saveDatabase(db);
+      renderAll();
+      showToast(editingStId ? `✅ 已儲存「${name}」的學員資料修改！` : `✅ 已儲存學員「${name}」至名冊！`);
+    });
+
+    $("studentSearchInput").addEventListener("input", (e) => {
+      studentSearchQuery = e.target.value || "";
+      renderStudentsTab();
+    });
+
+    $("studentFilterClass").addEventListener("change", (e) => {
+      studentFilterClassVal = e.target.value || "all";
+      renderStudentsTab();
+    });
   }
 
   function renderSettingsTab() {
@@ -4221,51 +4632,6 @@
         pushUndoSnapshot("刪除常用路線");
         db.routes = db.routes.filter((r) => r.id !== b.dataset.delRt);
         if ($("editRouteId").value === b.dataset.delRt) resetRoutePresetForm();
-        saveDatabase(db);
-        renderAll();
-      })
-    );
-
-    const stTable = $("studentsDirTable");
-    stTable.innerHTML = `
-      <thead>
-        <tr>
-          <th>學員姓名</th>
-          <th>班別</th>
-          <th>區域</th>
-          <th>詳細資料</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${db.students
-          .map(
-            (s) => `
-          <tr>
-            <td><strong>${escapeHtml(s.name)}</strong></td>
-            <td>${escapeHtml(s.classType)}</td>
-            <td>${escapeHtml(s.defaultArea || "—")}</td>
-            <td>${escapeHtml(s.details || "—")}</td>
-            <td style="white-space:nowrap;">
-              <button type="button" class="btn btn-sm btn-secondary" data-edit-st="${s.id}" style="padding:3px 7px;">編輯</button>
-              <button type="button" class="btn btn-sm btn-danger" data-del-st="${s.id}" style="padding:3px 7px;">✕</button>
-            </td>
-          </tr>
-        `
-          )
-          .join("")}
-      </tbody>
-    `;
-    stTable.querySelectorAll("[data-edit-st]").forEach((b) =>
-      b.addEventListener("click", () => startEditStudentDir(b.dataset.editSt))
-    );
-    stTable.querySelectorAll("[data-del-st]").forEach((b) =>
-      b.addEventListener("click", () => {
-        pushUndoSnapshot("刪除學員名冊資料");
-        db.students = db.students.filter((s) => s.id !== b.dataset.delSt);
-        if ($("editStudentId").value === b.dataset.delSt) {
-          resetStudentDirForm();
-        }
         saveDatabase(db);
         renderAll();
       })
@@ -4542,57 +4908,6 @@
       saveDatabase(db);
       renderAll();
       showToast(editingRtId ? "✅ 已更新常用路線！" : "✅ 已新增常用路線！");
-    });
-
-    $("btnCancelEditStudent").addEventListener("click", resetStudentDirForm);
-
-    $("btnAddStudentDir").addEventListener("click", () => {
-      const name = $("newStName").value.trim();
-      if (!name) {
-        showToast("請輸入學員姓名");
-        return;
-      }
-      const editingStId = $("editStudentId").value;
-      pushUndoSnapshot(editingStId ? `編輯學員 ${name}` : `更新學員 ${name}`);
-
-      if (editingStId) {
-        const target = db.students.find((s) => s.id === editingStId);
-        if (target) {
-          target.name = name;
-          target.classType = $("newStClass").value;
-          target.defaultArea = $("newStArea").value.trim();
-          target.details = $("newStDetails").value.trim();
-        } else {
-          db.students.push({
-            id: editingStId,
-            name,
-            classType: $("newStClass").value,
-            defaultArea: $("newStArea").value.trim(),
-            phone: "",
-            details: $("newStDetails").value.trim()
-          });
-        }
-      } else {
-        const existing = db.students.find((s) => s.name === name);
-        if (existing) {
-          existing.classType = $("newStClass").value;
-          existing.defaultArea = $("newStArea").value.trim();
-          existing.details = $("newStDetails").value.trim();
-        } else {
-          db.students.push({
-            id: uid("st"),
-            name,
-            classType: $("newStClass").value,
-            defaultArea: $("newStArea").value.trim(),
-            phone: "",
-            details: $("newStDetails").value.trim()
-          });
-        }
-      }
-      resetStudentDirForm();
-      saveDatabase(db);
-      renderAll();
-      showToast(editingStId ? `✅ 已儲存「${name}」的學員資料修改！` : "✅ 已更新學員名冊！");
     });
 
     $("btnAddClassType").addEventListener("click", () => {
