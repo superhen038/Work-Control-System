@@ -1,18 +1,18 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - PWA Service Worker (v1.7.0 - 由 宮驍衛 製作)
+   C.執勤員的工作派遣與休假管制系統 - PWA Service Worker (v1.7.2 - 由 宮驍衛 製作)
    採用「強制繞過舊 HTTP 快取 (no-cache) 網路優先、離線備援」策略：
    確保每次上傳新版至 GitHub Pages 後，手機與電腦皆立即取得最新程式與樣式！
    ========================================================================== */
 
-const CACHE_NAME = "drone-dispatch-pwa-v1.7.0";
+const CACHE_NAME = "drone-dispatch-pwa-v1.7.2";
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.json?v=1.7.0",
-  "./styles.css?v=1.7.0",
-  "./data.js?v=1.7.0",
-  "./canvas-export.js?v=1.7.0",
-  "./app.js?v=1.7.0",
+  "./manifest.json?v=1.7.2",
+  "./styles.css?v=1.7.2",
+  "./data.js?v=1.7.2",
+  "./canvas-export.js?v=1.7.2",
+  "./app.js?v=1.7.2",
   "./apple-touch-icon.png",
   "./icon-192.png",
   "./icon-512.png"

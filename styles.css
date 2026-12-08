@@ -2406,9 +2406,9 @@ textarea.form-control {
   color: #0f172a;
 }
 
-.t4-col-date { width: 112px; text-align: center; font-weight: 700; white-space: nowrap; }
+.t4-col-date { width: 102px; text-align: center; font-weight: 700; white-space: nowrap; }
 .t4-col-desc { text-align: left; }
-.t4-col-num  { width: 92px; text-align: center; font-weight: 700; white-space: nowrap; }
+.t4-col-num  { width: 74px; text-align: center; font-weight: 700; white-space: nowrap; }
 
 .t4-week-header-row td {
   background: #e2e8f0;

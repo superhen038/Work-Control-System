@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.7.0";
+  const APP_VERSION = "1.7.2";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -4312,8 +4312,10 @@
     const mTasks = getMonthTasks(ym);
 
     const weekGroups = [];
-    let monthTaskHr = 0;
+    let monthAerialHr = 0;
     let monthTeachHr = 0;
+    let monthExamHr = 0;
+    let monthOtherHr = 0;
     let monthTrafficHr = 0;
     let monthDriveMins = 0;
     let monthWorkDays = 0;
@@ -4325,25 +4327,33 @@
       const startLabel = `${inMonthCells[0].month}/${inMonthCells[0].day}`;
       const endLabel = `${inMonthCells[inMonthCells.length - 1].month}/${inMonthCells[inMonthCells.length - 1].day}`;
       const rows = [];
-      let weekTaskHr = 0;
+      let weekAerialHr = 0;
       let weekTeachHr = 0;
+      let weekExamHr = 0;
+      let weekOtherHr = 0;
       let weekTrafficHr = 0;
 
       inMonthCells.forEach((cell) => {
         const dayTasks = mTasks.filter((t) => t.date === cell.dateStr);
         if (dayTasks.length === 0) return;
 
-        let dayTaskHr = 0;
+        let dayAerialHr = 0;
         let dayTeachHr = 0;
+        let dayExamHr = 0;
+        let dayOtherHr = 0;
         let dayDriveMins = 0;
         const descLines = [];
 
         dayTasks.forEach((t) => {
           const hrs = calcDurationHours(t.startTime, t.endTime);
-          if (t.category === "teaching") {
+          if (t.category === "aerial") {
+            dayAerialHr += hrs;
+          } else if (t.category === "teaching") {
             dayTeachHr += hrs;
+          } else if (t.category === "exam") {
+            dayExamHr += hrs;
           } else {
-            dayTaskHr += hrs;
+            dayOtherHr += hrs;
           }
           if (t.hasTraffic && !t.timeNotCounted) {
             dayDriveMins += Number(t.driveMinutes) || 0;
@@ -4351,14 +4361,18 @@
           descLines.push(formatTaskDescForT4(t));
         });
 
-        dayTaskHr = round1(dayTaskHr);
+        dayAerialHr = round1(dayAerialHr);
         dayTeachHr = round1(dayTeachHr);
+        dayExamHr = round1(dayExamHr);
+        dayOtherHr = round1(dayOtherHr);
         // 交通往返時間 = 分鐘數 / 60，四捨五入至小數點1位
         const dayTrafficHr = dayDriveMins > 0 ? round1(dayDriveMins / 60) : 0;
-        const dayTotalHr = round1(dayTaskHr + dayTeachHr + dayTrafficHr);
+        const dayTotalHr = round1(dayAerialHr + dayTeachHr + dayExamHr + dayOtherHr + dayTrafficHr);
 
-        weekTaskHr = round1(weekTaskHr + dayTaskHr);
+        weekAerialHr = round1(weekAerialHr + dayAerialHr);
         weekTeachHr = round1(weekTeachHr + dayTeachHr);
+        weekExamHr = round1(weekExamHr + dayExamHr);
+        weekOtherHr = round1(weekOtherHr + dayOtherHr);
         weekTrafficHr = round1(weekTrafficHr + dayTrafficHr);
 
         monthDriveMins += dayDriveMins;
@@ -4368,8 +4382,10 @@
           dateStr: cell.dateStr,
           dateLabel: formatDateSlashWithWeekday(cell.dateStr),
           descLines,
-          taskHr: dayTaskHr,
+          aerialHr: dayAerialHr,
           teachHr: dayTeachHr,
+          examHr: dayExamHr,
+          otherHr: dayOtherHr,
           driveMins: dayDriveMins,
           trafficHr: dayTrafficHr,
           totalHr: dayTotalHr
@@ -4377,28 +4393,38 @@
       });
 
       if (rows.length > 0) {
-        const weekTotalHr = round1(weekTaskHr + weekTeachHr + weekTrafficHr);
-        monthTaskHr = round1(monthTaskHr + weekTaskHr);
+        const weekDutyHr = round1(weekAerialHr + weekTeachHr + weekExamHr + weekOtherHr);
+        const weekTotalHr = round1(weekDutyHr + weekTrafficHr);
+        monthAerialHr = round1(monthAerialHr + weekAerialHr);
         monthTeachHr = round1(monthTeachHr + weekTeachHr);
+        monthExamHr = round1(monthExamHr + weekExamHr);
+        monthOtherHr = round1(monthOtherHr + weekOtherHr);
         monthTrafficHr = round1(monthTrafficHr + weekTrafficHr);
 
         weekGroups.push({
           weekNum: wIdx + 1,
           rangeLabel: `${startLabel} ~ ${endLabel}`,
           rows,
-          weekTaskHr,
+          weekAerialHr,
           weekTeachHr,
+          weekExamHr,
+          weekOtherHr,
+          weekDutyHr,
           weekTrafficHr,
           weekTotalHr
         });
       }
     });
 
-    const monthTotalHr = round1(monthTaskHr + monthTeachHr + monthTrafficHr);
+    const monthDutyHr = round1(monthAerialHr + monthTeachHr + monthExamHr + monthOtherHr);
+    const monthTotalHr = round1(monthDutyHr + monthTrafficHr);
     return {
       weekGroups,
-      monthTaskHr,
+      monthAerialHr,
       monthTeachHr,
+      monthExamHr,
+      monthOtherHr,
+      monthDutyHr,
       monthTrafficHr,
       monthTotalHr,
       monthDriveMins,
@@ -4416,6 +4442,7 @@
     const cardsBox = $("t4MonthSummaryCards");
     const { rocYear, month } = parseYearMonth(currentMonth);
     const data = buildTable4Data(currentMonth);
+    const icons = getCategoryIcons();
 
     if ($("tabSumHours")) {
       $("tabSumHours").textContent = `${data.monthTotalHr.toFixed(1)}h`;
@@ -4424,24 +4451,29 @@
     if (cardsBox) {
       cardsBox.innerHTML = `
         <div class="stat-card aerial">
-          <div class="stat-label">🚁 本月任務時數</div>
-          <div class="stat-value">${data.monthTaskHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
-          <div class="stat-sub">航拍 / 陪考 / 其他</div>
+          <div class="stat-label">${escapeHtml(icons.aerial)} 1.航拍時數</div>
+          <div class="stat-value">${data.monthAerialHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
+          <div class="stat-sub">本月航拍執勤</div>
         </div>
         <div class="stat-card teaching">
-          <div class="stat-label">🎓 本月教學時數</div>
+          <div class="stat-label">${escapeHtml(icons.teaching)} 2.教學時數</div>
           <div class="stat-value">${data.monthTeachHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
-          <div class="stat-sub">場地實操教學</div>
-        </div>
-        <div class="stat-card traffic">
-          <div class="stat-label">🚗 本月交通往返</div>
-          <div class="stat-value">${data.monthTrafficHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
-          <div class="stat-sub">共 ${data.monthDriveMins} 分鐘 (÷60四捨五入)</div>
+          <div class="stat-sub">本月場地教學</div>
         </div>
         <div class="stat-card exam">
-          <div class="stat-label">⏱️ 本月總工時</div>
+          <div class="stat-label">${escapeHtml(icons.exam)} 3.陪考時數</div>
+          <div class="stat-value">${data.monthExamHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
+          <div class="stat-sub">本月考場陪考</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">${escapeHtml(icons.other)} 4.其他時數</div>
+          <div class="stat-value">${data.monthOtherHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
+          <div class="stat-sub">會議 / 維修 / 其他</div>
+        </div>
+        <div class="stat-card traffic">
+          <div class="stat-label">🚗 交通 & 總工時</div>
           <div class="stat-value">${data.monthTotalHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
-          <div class="stat-sub">出勤 ${data.monthWorkDays} 天 (純作業 ${round1(data.monthTaskHr + data.monthTeachHr).toFixed(1)}h)</div>
+          <div class="stat-sub">執勤 ${data.monthDutyHr.toFixed(1)}h ＋ 交通 ${data.monthTrafficHr.toFixed(1)}h</div>
         </div>
       `;
     }
@@ -4452,8 +4484,8 @@
     if (data.weekGroups.length === 0) {
       tbodyHtml = `
         <tr>
-          <td colspan="6" style="text-align:center; padding:30px; color:#64748b;">
-            ${rocYear}年${month}月 尚無任務或教學紀錄，無法統計工時。
+          <td colspan="8" style="text-align:center; padding:30px; color:#64748b;">
+            ${rocYear}年${month}月 尚無航拍、教學、陪考或其他紀錄，無法統計工時。
           </td>
         </tr>
       `;
@@ -4461,20 +4493,22 @@
       data.weekGroups.forEach((wg) => {
         tbodyHtml += `
           <tr class="t4-week-header-row">
-            <td colspan="6">📅 第 ${wg.weekNum} 週（${escapeHtml(wg.rangeLabel)}）</td>
+            <td colspan="8">📅 第 ${wg.weekNum} 週（${escapeHtml(wg.rangeLabel)}）</td>
           </tr>
         `;
         wg.rows.forEach((r) => {
           const linesHtml = r.descLines.map((ln) => `<div class="t4-item-line">${escapeHtml(ln)}</div>`).join("");
           const trafficCell = r.trafficHr > 0
-            ? `${r.trafficHr.toFixed(1)}<div style="font-size:0.72rem; color:#64748b; font-weight:600;">(${r.driveMins}分)</div>`
+            ? `${r.trafficHr.toFixed(1)}<div style="font-size:0.7rem; color:#64748b; font-weight:600;">(${r.driveMins}分)</div>`
             : "—";
           tbodyHtml += `
             <tr>
               <td class="t4-col-date">${escapeHtml(r.dateLabel)}</td>
               <td class="t4-col-desc">${linesHtml}</td>
-              <td class="t4-col-num">${fmtHr(r.taskHr)}</td>
+              <td class="t4-col-num">${fmtHr(r.aerialHr)}</td>
               <td class="t4-col-num">${fmtHr(r.teachHr)}</td>
+              <td class="t4-col-num">${fmtHr(r.examHr)}</td>
+              <td class="t4-col-num">${fmtHr(r.otherHr)}</td>
               <td class="t4-col-num">${trafficCell}</td>
               <td class="t4-col-num">${r.totalHr.toFixed(1)}</td>
             </tr>
@@ -4482,9 +4516,11 @@
         });
         tbodyHtml += `
           <tr class="t4-week-subtotal-row">
-            <td colspan="2" style="text-align:right;">第 ${wg.weekNum} 週工時小計（純作業 ${round1(wg.weekTaskHr + wg.weekTeachHr).toFixed(1)} hr）</td>
-            <td class="t4-col-num">${wg.weekTaskHr.toFixed(1)}</td>
+            <td colspan="2" style="text-align:right;">第 ${wg.weekNum} 週工時小計（執勤 ${wg.weekDutyHr.toFixed(1)} hr）</td>
+            <td class="t4-col-num">${wg.weekAerialHr.toFixed(1)}</td>
             <td class="t4-col-num">${wg.weekTeachHr.toFixed(1)}</td>
+            <td class="t4-col-num">${wg.weekExamHr.toFixed(1)}</td>
+            <td class="t4-col-num">${wg.weekOtherHr.toFixed(1)}</td>
             <td class="t4-col-num">${wg.weekTrafficHr.toFixed(1)}</td>
             <td class="t4-col-num">${wg.weekTotalHr.toFixed(1)}</td>
           </tr>
@@ -4493,9 +4529,11 @@
 
       tbodyHtml += `
         <tr class="t4-month-total-row">
-          <td colspan="2" style="text-align:right;">${rocYear}年${month}月 月工時總計（純作業 ${round1(data.monthTaskHr + data.monthTeachHr).toFixed(1)} hr）</td>
-          <td class="t4-col-num">${data.monthTaskHr.toFixed(1)}</td>
+          <td colspan="2" style="text-align:right;">${rocYear}年${month}月 月工時總計（執勤 ${data.monthDutyHr.toFixed(1)} hr）</td>
+          <td class="t4-col-num">${data.monthAerialHr.toFixed(1)}</td>
           <td class="t4-col-num">${data.monthTeachHr.toFixed(1)}</td>
+          <td class="t4-col-num">${data.monthExamHr.toFixed(1)}</td>
+          <td class="t4-col-num">${data.monthOtherHr.toFixed(1)}</td>
           <td class="t4-col-num">${data.monthTrafficHr.toFixed(1)}</td>
           <td class="t4-col-num">${data.monthTotalHr.toFixed(1)}</td>
         </tr>
@@ -4505,15 +4543,17 @@
     paper.innerHTML = `
       <div class="cal-report-title" style="justify-content:space-between; margin-bottom:12px;">
         <span style="font-size:1.35rem; font-weight:800;">⏱️ ${rocYear}年${month}月 工時統計表（週工時 ＆ 月工時）</span>
-        <span style="font-size:0.84rem; font-weight:600; color:#475569;">單位：小時 (hr)</span>
+        <span style="font-size:0.84rem; font-weight:600; color:#475569;">單位：小時 (hr) ・ 出勤 ${data.monthWorkDays} 天</span>
       </div>
       <table class="t4-table">
         <thead>
           <tr>
             <th class="t4-col-date">日期<br>(星期)</th>
-            <th class="t4-col-desc" style="text-align:center;">任務 / 教學內容（含場地與班別）</th>
-            <th class="t4-col-num">任務時數<br>(hr)</th>
-            <th class="t4-col-num">教學時數<br>(hr)</th>
+            <th class="t4-col-desc" style="text-align:center;">執勤內容（含場地與班別）</th>
+            <th class="t4-col-num">1.航拍<br>(hr)</th>
+            <th class="t4-col-num">2.教學<br>(hr)</th>
+            <th class="t4-col-num">3.陪考<br>(hr)</th>
+            <th class="t4-col-num">4.其他<br>(hr)</th>
             <th class="t4-col-num">交通往返<br>(hr)</th>
             <th class="t4-col-num">單日合計<br>(hr)</th>
           </tr>
@@ -4531,15 +4571,17 @@
 
     let rowsHtml = "";
     data.weekGroups.forEach((wg) => {
-      rowsHtml += `<tr><td colspan="6" style="background:#e2e8f0; font-weight:bold; border:1px solid #444; padding:6px;">第 ${wg.weekNum} 週（${escapeHtml(wg.rangeLabel)}）</td></tr>`;
+      rowsHtml += `<tr><td colspan="8" style="background:#e2e8f0; font-weight:bold; border:1px solid #444; padding:6px;">第 ${wg.weekNum} 週（${escapeHtml(wg.rangeLabel)}）</td></tr>`;
       wg.rows.forEach((r) => {
         const desc = r.descLines.map(escapeHtml).join('<br style="mso-data-placement:same-cell;"/>');
         rowsHtml += `
           <tr>
             <td style="border:1px solid #444; text-align:center; font-weight:bold;">${escapeHtml(r.dateLabel)}</td>
             <td style="border:1px solid #444; padding:5px;">${desc}</td>
-            <td style="border:1px solid #444; text-align:center;">${fmtHr(r.taskHr)}</td>
+            <td style="border:1px solid #444; text-align:center;">${fmtHr(r.aerialHr)}</td>
             <td style="border:1px solid #444; text-align:center;">${fmtHr(r.teachHr)}</td>
+            <td style="border:1px solid #444; text-align:center;">${fmtHr(r.examHr)}</td>
+            <td style="border:1px solid #444; text-align:center;">${fmtHr(r.otherHr)}</td>
             <td style="border:1px solid #444; text-align:center;">${r.trafficHr > 0 ? r.trafficHr.toFixed(1) : "—"}</td>
             <td style="border:1px solid #444; text-align:center; font-weight:bold;">${r.totalHr.toFixed(1)}</td>
           </tr>
@@ -4547,9 +4589,11 @@
       });
       rowsHtml += `
         <tr style="background:#eff6ff; font-weight:bold;">
-          <td colspan="2" style="border:1px solid #3b82f6; text-align:right; padding:6px;">第 ${wg.weekNum} 週工時小計</td>
-          <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekTaskHr.toFixed(1)}</td>
+          <td colspan="2" style="border:1px solid #3b82f6; text-align:right; padding:6px;">第 ${wg.weekNum} 週工時小計（執勤 ${wg.weekDutyHr.toFixed(1)} hr）</td>
+          <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekAerialHr.toFixed(1)}</td>
           <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekTeachHr.toFixed(1)}</td>
+          <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekExamHr.toFixed(1)}</td>
+          <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekOtherHr.toFixed(1)}</td>
           <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekTrafficHr.toFixed(1)}</td>
           <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekTotalHr.toFixed(1)}</td>
         </tr>
@@ -4558,9 +4602,11 @@
 
     rowsHtml += `
       <tr style="background:#fef3c7; font-weight:bold; font-size:11pt;">
-        <td colspan="2" style="border:2px solid #000; text-align:right; padding:8px;">${rocYear}年${month}月 月工時總計</td>
-        <td style="border:2px solid #000; text-align:center;">${data.monthTaskHr.toFixed(1)}</td>
+        <td colspan="2" style="border:2px solid #000; text-align:right; padding:8px;">${rocYear}年${month}月 月工時總計（執勤 ${data.monthDutyHr.toFixed(1)} hr）</td>
+        <td style="border:2px solid #000; text-align:center;">${data.monthAerialHr.toFixed(1)}</td>
         <td style="border:2px solid #000; text-align:center;">${data.monthTeachHr.toFixed(1)}</td>
+        <td style="border:2px solid #000; text-align:center;">${data.monthExamHr.toFixed(1)}</td>
+        <td style="border:2px solid #000; text-align:center;">${data.monthOtherHr.toFixed(1)}</td>
         <td style="border:2px solid #000; text-align:center;">${data.monthTrafficHr.toFixed(1)}</td>
         <td style="border:2px solid #000; text-align:center;">${data.monthTotalHr.toFixed(1)}</td>
       </tr>
@@ -4574,12 +4620,14 @@
         <table style="border-collapse:collapse; border:2px solid #000;">
           <thead>
             <tr style="background:#f1f5f9;">
-              <th style="border:2px solid #000; width:110px; padding:8px;">日期(星期)</th>
-              <th style="border:2px solid #000; width:380px; padding:8px;">任務 / 教學內容（含場地與班別）</th>
-              <th style="border:2px solid #000; width:90px; padding:8px;">任務時數(hr)</th>
-              <th style="border:2px solid #000; width:90px; padding:8px;">教學時數(hr)</th>
-              <th style="border:2px solid #000; width:90px; padding:8px;">交通往返(hr)</th>
-              <th style="border:2px solid #000; width:90px; padding:8px;">單日合計(hr)</th>
+              <th style="border:2px solid #000; width:105px; padding:8px;">日期(星期)</th>
+              <th style="border:2px solid #000; width:340px; padding:8px;">執勤內容（含場地與班別）</th>
+              <th style="border:2px solid #000; width:75px; padding:8px;">1.航拍(hr)</th>
+              <th style="border:2px solid #000; width:75px; padding:8px;">2.教學(hr)</th>
+              <th style="border:2px solid #000; width:75px; padding:8px;">3.陪考(hr)</th>
+              <th style="border:2px solid #000; width:75px; padding:8px;">4.其他(hr)</th>
+              <th style="border:2px solid #000; width:80px; padding:8px;">交通往返(hr)</th>
+              <th style="border:2px solid #000; width:80px; padding:8px;">單日合計(hr)</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
