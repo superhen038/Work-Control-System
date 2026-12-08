@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.5.3";
+  const APP_VERSION = "1.5.4";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -3310,8 +3310,10 @@
     const midNote = t.trafficNote ? `<span class="t1-sub-note">${escapeHtml(t.trafficNote)}</span>` : `<span class="t1-sub-note"></span>`;
     return `
       <div class="t1-trip-block">
-        <div class="t1-route-line-aligned">${escapeHtml(t.origin)}——${escapeHtml(t.destination)}——${escapeHtml(t.origin)}</div>
-        <div class="t1-sub-line">
+        <div class="t1-trip-grid">
+          <span class="t1-pt-origin">${escapeHtml(t.origin)}</span>
+          <span class="t1-pt-mid">——${escapeHtml(t.destination)}——</span>
+          <span class="t1-pt-origin">${escapeHtml(t.origin)}</span>
           <span class="t1-sub-km-l">${escapeHtml(leftBr)}</span>
           ${midNote}
           <span class="t1-sub-km-r">${escapeHtml(rightBr)}</span>
@@ -3345,7 +3347,7 @@
         const bgStyle = r.rowBg ? `style="background-color:${escapeHtml(r.rowBg)};"` : "";
         let descHtml = "";
         if (r.customDescText) {
-          descHtml = `<div style="font-weight:600; white-space:pre-line;">${escapeHtml(r.customDescText)}</div>`;
+          descHtml = `<div style="font-weight:600; white-space:pre-line; text-align:center;">${escapeHtml(r.customDescText)}</div>`;
         } else {
           descHtml = (r.trips || []).map((t) => renderTripHtmlForT1(t)).join("");
         }

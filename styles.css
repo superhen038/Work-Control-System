@@ -1274,46 +1274,50 @@ textarea.form-control {
   font-weight: 600;
 }
 
-/* 表1 說明欄：上行自然緊湊 (鹿港——目的地——鹿港)，下行固定三欄垂直對齊 (去程 | 備註 | 回程) */
+/* 表1 說明欄：全部置中；上行緊湊 (鹿港——目的地——鹿港)，下行 (30) 精準置中對齊左右「鹿港」 */
+.t1-col-desc {
+  text-align: center;
+}
+
 .t1-trip-block {
-  max-width: 100%;
-}
-
-.t1-route-line-aligned {
-  display: block;
-  font-weight: 600;
-  white-space: nowrap;
-  letter-spacing: 0;
-}
-
-.t1-sub-line {
-  display: grid;
-  grid-template-columns: 64px 1fr 64px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  width: 310px;
-  max-width: 100%;
-  margin-left: 14px;
+  width: 100%;
+}
+
+.t1-trip-grid {
+  display: inline-grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  justify-items: center;
+  row-gap: 1px;
+  column-gap: 0;
   font-weight: 600;
-  color: #1e293b;
-  margin-top: 1px;
+  line-height: 1.45;
+}
+
+.t1-pt-origin {
+  white-space: nowrap;
+  text-align: center;
+}
+
+.t1-pt-mid {
+  white-space: nowrap;
+  text-align: center;
 }
 
 .t1-sub-km-l,
-.t1-sub-km-left {
+.t1-sub-km-r {
   text-align: center;
   white-space: nowrap;
+  color: #1e293b;
 }
 
 .t1-sub-note {
   text-align: center;
   padding: 0 4px;
-  white-space: nowrap;
-}
-
-.t1-sub-km-r,
-.t1-sub-km-right {
-  text-align: center;
-  white-space: nowrap;
+  color: #1e293b;
 }
 
 .t1-sub-line-multi {

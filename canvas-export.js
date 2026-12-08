@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.5.3)
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.5.4)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -225,40 +225,51 @@ window.ReportCanvasExporter = (function () {
         ctx.fillText(r.etagDisplay, x1 + colEtag / 2, curY + rh / 2);
         ctx.fillText(r.kmDisplay, x2 + colKm / 2, curY + rh / 2);
 
-        ctx.textAlign = "left";
+        ctx.textAlign = "center";
         if (r.customDescText) {
           ctx.font = `600 14.5px ${FONT_FAMILY}`;
           const lines = wrapTextLines(ctx, r.customDescText, colDesc - 24);
           lines.forEach((ln, li) => {
-            ctx.fillText(ln, x3 + 14, curY + 18 + li * 22);
+            ctx.fillText(ln, x3 + colDesc / 2, curY + 18 + li * 22);
           });
         } else {
           let ty = curY + 18;
+          const centerX = x3 + colDesc / 2;
           (r.trips || []).forEach((t) => {
             const info = formatTripLinesForCanvas(t);
             ctx.font = `600 14.5px ${FONT_FAMILY}`;
             ctx.fillStyle = "#111111";
 
             if (info.isMulti) {
-              ctx.textAlign = "left";
-              ctx.fillText(info.line1, x3 + 14, ty);
-              ctx.fillStyle = "#1e293b";
-              ctx.fillText(info.line2, x3 + 24, ty + 20);
-            } else {
-              // 上行：自然緊湊文字 (鹿港——目的地——鹿港)，不拉出多餘空白
-              const padL = x3 + 14;
-              ctx.textAlign = "left";
-              ctx.fillText(`${info.origin}——${info.destination}——${info.origin}`, padL, ty, colDesc - 24);
-
-              // 下行：固定三欄垂直對齊 (去程括號 | 備註置中 | 回程括號)
-              ctx.fillStyle = "#1e293b";
               ctx.textAlign = "center";
-              ctx.fillText(info.leftBr, padL + 46, ty + 20);
+              ctx.fillText(info.line1, centerX, ty, colDesc - 20);
+              ctx.fillStyle = "#1e293b";
+              ctx.fillText(info.line2, centerX, ty + 20, colDesc - 20);
+            } else {
+              // 整塊水平置中：上行「鹿港」「——目的地——」「鹿港」緊湊相接，下行 (30) 精準對齊左右「鹿港」正下方
+              const midStr = `——${info.destination}——`;
+              const wOrig = ctx.measureText(info.origin).width;
+              const maxTotalW = colDesc - 24;
+              const wMidRaw = ctx.measureText(midStr).width;
+              const scaleRatio = (wOrig * 2 + wMidRaw) > maxTotalW ? maxTotalW / (wOrig * 2 + wMidRaw) : 1;
+              const wOrigDraw = wOrig * scaleRatio;
+              const wMidDraw = wMidRaw * scaleRatio;
+              const totalW = wOrigDraw * 2 + wMidDraw;
+              const startX = centerX - totalW / 2;
+              const leftOrigCenterX = startX + wOrigDraw / 2;
+              const rightOrigCenterX = startX + totalW - wOrigDraw / 2;
+
+              ctx.textAlign = "center";
+              ctx.fillText(info.origin, leftOrigCenterX, ty, wOrigDraw);
+              ctx.fillText(midStr, centerX, ty, wMidDraw);
+              ctx.fillText(info.origin, rightOrigCenterX, ty, wOrigDraw);
+
+              ctx.fillStyle = "#1e293b";
+              ctx.fillText(info.leftBr, leftOrigCenterX, ty + 20);
               if (info.note) {
-                ctx.fillText(info.note, padL + 168, ty + 20, 170);
+                ctx.fillText(info.note, centerX, ty + 20, Math.max(80, wMidDraw));
               }
-              ctx.fillText(info.rightBr, padL + 290, ty + 20);
-              ctx.textAlign = "left";
+              ctx.fillText(info.rightBr, rightOrigCenterX, ty + 20);
             }
             ty += 46;
           });
