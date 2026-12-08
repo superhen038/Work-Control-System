@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.5.5)
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.7.0)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -546,7 +546,7 @@ window.ReportCanvasExporter = (function () {
             const lines = wrapTextLines(tmpCtx, t.customT3Text, colW - 14);
             return { type: "customLeft", bg, fg, lines, h: lines.length * 17 + 10 };
           }
-          const areaStr = t.teachingArea === "中彰" ? `🛩️${t.teachingArea}` : t.teachingArea;
+          const areaStr = t.teachingArea || "";
           const headLeft = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
           const lines = [];
           (t.studentsList || []).forEach((s) => {

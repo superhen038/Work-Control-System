@@ -2357,3 +2357,93 @@ textarea.form-control {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   v1.7.0 色塊1~5內嵌調色格 & 表4：工時統計樣式
+   ========================================================================== */
+.tc-inline-color {
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+  border-radius: 5px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.report-paper-t4 {
+  background: #ffffff;
+  width: 960px;
+  max-width: none;
+  margin: 0 auto;
+  padding: 24px 26px;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  color: #111111;
+  transform-origin: top left;
+}
+
+.t4-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 2.5px solid #1e293b;
+  font-size: 0.9rem;
+}
+
+.t4-table th,
+.t4-table td {
+  border: 1.2px solid #475569;
+  padding: 8px 10px;
+  vertical-align: middle;
+}
+
+.t4-table thead th {
+  background: #f1f5f9;
+  font-weight: 800;
+  text-align: center;
+  border-bottom: 2.5px solid #1e293b;
+  color: #0f172a;
+}
+
+.t4-col-date { width: 112px; text-align: center; font-weight: 700; white-space: nowrap; }
+.t4-col-desc { text-align: left; }
+.t4-col-num  { width: 92px; text-align: center; font-weight: 700; white-space: nowrap; }
+
+.t4-week-header-row td {
+  background: #e2e8f0;
+  font-weight: 800;
+  color: #1e293b;
+  font-size: 0.86rem;
+  padding: 6px 10px;
+}
+
+.t4-week-subtotal-row td {
+  background: #eff6ff;
+  font-weight: 800;
+  color: #1e40af;
+  border-top: 1.8px solid #3b82f6;
+  border-bottom: 2px solid #3b82f6;
+}
+
+.t4-month-total-row td {
+  background: #fef3c7;
+  font-weight: 900;
+  color: #92400e;
+  font-size: 0.96rem;
+  border-top: 2.5px solid #1e293b;
+}
+
+.t4-item-line {
+  margin-bottom: 3px;
+  line-height: 1.4;
+}
+
+.t4-item-line:last-child {
+  margin-bottom: 0;
+}
+
+.m-nav-item {
+  padding: 5px 2px;
+  font-size: 0.66rem;
+}

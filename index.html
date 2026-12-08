@@ -13,10 +13,10 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="format-detection" content="telephone=no" />
 
-  <link rel="manifest" href="./manifest.json?v=1.6.2" />
+  <link rel="manifest" href="./manifest.json?v=1.7.0" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.6.2" />
+  <link rel="stylesheet" href="./styles.css?v=1.7.0" />
 </head>
 <body>
   <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
@@ -41,8 +41,8 @@
           <img src="./icon-192.png" alt="C.執勤員管制" />
         </div>
         <div>
-          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.6.2</span></h1>
-          <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆</p>
+          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.7.0</span></h1>
+          <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆 ・ 表4 工時統計</p>
           <div class="creator-tag-mobile" style="margin-top:1px;">© 由 宮驍衛 製作</div>
         </div>
       </div>
@@ -83,6 +83,9 @@
       <button type="button" class="nav-tab" data-tab="table3">
         🗓️ 表3：詳細任務管制月曆
       </button>
+      <button type="button" class="nav-tab" data-tab="table4">
+        ⏱️ 表4：工時統計 <span class="tab-pill" id="tabSumHours">0h</span>
+      </button>
       <button type="button" class="nav-tab" data-tab="students">
         👥 學員名冊 <span class="tab-pill" id="tabCountStudents">0</span>
       </button>
@@ -109,6 +112,10 @@
     <button type="button" class="m-nav-item" data-tab="table3">
       <span class="m-icon">🗓️</span>
       <span>表3</span>
+    </button>
+    <button type="button" class="m-nav-item" data-tab="table4">
+      <span class="m-icon">⏱️</span>
+      <span>表4</span>
     </button>
     <button type="button" class="m-nav-item" data-tab="students">
       <span class="m-icon">👥</span>
@@ -245,14 +252,29 @@
               </div>
 
               <div class="form-group" style="margin-bottom:10px;">
-                <label>表3色塊底色（可直接看見顏色，或點「自選」挑任意色）</label>
+                <label>表3色塊底色（點文字選用色塊，點左邊色格可直接修改該色塊顏色！）</label>
                 <input type="hidden" id="teachingCardColor" value="blue" />
                 <div class="teach-color-picker-bar" id="teachingColorPickerBar">
-                  <button type="button" class="teach-color-swatch-btn active" data-tcard-color="blue"><span class="tc-dot"></span>色塊1</button>
-                  <button type="button" class="teach-color-swatch-btn" data-tcard-color="yellow"><span class="tc-dot"></span>色塊2</button>
-                  <button type="button" class="teach-color-swatch-btn" data-tcard-color="pink"><span class="tc-dot"></span>色塊3</button>
-                  <button type="button" class="teach-color-swatch-btn" data-tcard-color="green"><span class="tc-dot"></span>色塊4</button>
-                  <button type="button" class="teach-color-swatch-btn" data-tcard-color="purple"><span class="tc-dot"></span>色塊5</button>
+                  <div class="teach-color-swatch-btn active" data-tcard-color="blue">
+                    <input type="color" class="tc-inline-color" data-tcard-edit-color="t3TeachBlueBg" title="點此直接修改色塊1的顏色" />
+                    <span>色塊1</span>
+                  </div>
+                  <div class="teach-color-swatch-btn" data-tcard-color="yellow">
+                    <input type="color" class="tc-inline-color" data-tcard-edit-color="t3TeachYellowBg" title="點此直接修改色塊2的顏色" />
+                    <span>色塊2</span>
+                  </div>
+                  <div class="teach-color-swatch-btn" data-tcard-color="pink">
+                    <input type="color" class="tc-inline-color" data-tcard-edit-color="t3TeachPinkBg" title="點此直接修改色塊3的顏色" />
+                    <span>色塊3</span>
+                  </div>
+                  <div class="teach-color-swatch-btn" data-tcard-color="green">
+                    <input type="color" class="tc-inline-color" data-tcard-edit-color="t3TeachGreenBg" title="點此直接修改色塊4的顏色" />
+                    <span>色塊4</span>
+                  </div>
+                  <div class="teach-color-swatch-btn" data-tcard-color="purple">
+                    <input type="color" class="tc-inline-color" data-tcard-edit-color="t3TeachPurpleBg" title="點此直接修改色塊5的顏色" />
+                    <span>色塊5</span>
+                  </div>
                   <label class="teach-custom-color-label" id="teachCustomColorLabel" title="自選此堂課的專屬表3底色">
                     <input type="color" id="teachingCustomColorPicker" value="#bae6fd" />
                     <span>🎨 自選</span>
@@ -689,6 +711,35 @@
     </section>
 
     <!-- =====================================================================
+         分頁 4.5：表4 — 工時統計（週工時 & 月工時，任務/教學/交通分開計算）
+         ===================================================================== -->
+    <section class="tab-panel" id="panel-table4">
+      <div class="report-toolbar">
+        <div>
+          <strong>⏱️ 表4：工時統計表（週工時 ＆ 月工時）</strong>
+          <div style="font-size:0.79rem; color:var(--text-muted);">
+            💡 任務時數與教學時數分開計算；交通往返時間自動以「分鐘 ÷ 60（四捨五入至小數點1位）」換算！
+          </div>
+        </div>
+        <div class="report-toolbar-actions">
+          <div class="mobile-zoom-toggle" data-zoom-group="t4">
+            <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
+            <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-success" id="btnExportT4Excel">📊 Excel</button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印</button>
+        </div>
+      </div>
+
+      <!-- 當月工時重點摘要卡 -->
+      <div class="stats-row" id="t4MonthSummaryCards" style="max-width:960px; margin:0 auto 14px;"></div>
+
+      <div class="report-scroll-viewport" id="viewportTable4">
+        <div class="report-paper-t4" id="reportTable4Paper"></div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
          分頁 5：👥 學員名冊與詳細資料建檔（獨立功能分頁，支援系統連動與搜尋）
          ===================================================================== -->
     <section class="tab-panel" id="panel-students">
@@ -1077,7 +1128,7 @@
         <!-- 4. 系統版本與版權宣告資訊 -->
         <div class="card" style="grid-column: 1 / -1; text-align:center; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
           <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:4px;">
-            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.6.2</span>
+            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.7.0</span>
           </div>
           <div style="font-size:0.9rem; font-weight:700; color:#334155; margin-bottom:10px;">
             版權宣告：© 2026 由 <strong>宮驍衛</strong> 製作 ｜ All Rights Reserved. 版權所有
@@ -1094,7 +1145,7 @@
   <footer class="app-footer">
     <div class="app-footer-inner">
       <div>
-        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.6.2</strong>
+        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.7.0</strong>
       </div>
       <div>
         © 2026 <span class="copyright-highlight">由 宮驍衛 製作</span> ｜ 版權所有 All Rights Reserved.
@@ -1492,8 +1543,8 @@
   <!-- 訊息提示 Toast -->
   <div class="toast-box" id="toastBox"></div>
 
-  <script src="./data.js?v=1.6.2"></script>
-  <script src="./canvas-export.js?v=1.6.2"></script>
-  <script src="./app.js?v=1.6.2"></script>
+  <script src="./data.js?v=1.7.0"></script>
+  <script src="./canvas-export.js?v=1.7.0"></script>
+  <script src="./app.js?v=1.7.0"></script>
 </body>
 </html>

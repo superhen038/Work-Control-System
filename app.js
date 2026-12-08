@@ -1,12 +1,12 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.6.0)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.7.0)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.6.2";
+  const APP_VERSION = "1.7.0";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -363,10 +363,17 @@
     return lv;
   }
 
+  function normalizeExamModeLabel(rawMode) {
+    const m = (rawMode || "").trim();
+    if (m === "定位模式") return "定位";
+    if (m === "姿態模式") return "姿態";
+    return m;
+  }
+
   function formatExamineeDetailText(ex) {
     if (!ex) return "";
     const lvl = (ex.examLevel || "").trim();
-    const mode = (ex.examMode || "").trim();
+    const mode = normalizeExamModeLabel(ex.examMode);
     let extra = (ex.examExtra || "").trim();
     if (lvl || mode || extra) {
       // 避免補充欄重複出現已經選取的級別與模式 (含全形羅馬數字 Ⅰ 與 I 正規化)
@@ -379,7 +386,8 @@
           nExtra === nLvl ||
           nExtra === norm(`${lvl}(${mode})`) ||
           nExtra === norm(`${lvl}(${modeShort})`) ||
-          (nLvl && nExtra.includes(nLvl) && modeShort && nExtra.includes(norm(modeShort)) && extra.length <= lvl.length + mode.length + 5)
+          nExtra === norm(`${lvl}(${modeShort}模式)`) ||
+          (nLvl && nExtra.includes(nLvl) && modeShort && nExtra.includes(norm(modeShort)) && extra.length <= lvl.length + mode.length + 7)
         ) {
           extra = "";
         }
@@ -474,8 +482,8 @@
       const hex = colorMap[k] || "#d9edf7";
       btn.style.backgroundColor = hex;
       btn.style.color = getContrastTextColor(hex);
-      const dot = btn.querySelector(".tc-dot");
-      if (dot) dot.style.backgroundColor = hex;
+      const inlineInp = btn.querySelector(".tc-inline-color");
+      if (inlineInp) inlineInp.value = hex;
       btn.classList.toggle("active", !useCustom && k === activeKey);
     });
 
@@ -647,7 +655,8 @@
     const mapping = [
       { tab: "table1", vpId: "viewportTable1", paperId: "reportTable1Paper", naturalW: 820 },
       { tab: "table2", vpId: "viewportTable2", paperId: "reportTable2Paper", naturalW: 960 },
-      { tab: "table3", vpId: "viewportTable3", paperId: "reportTable3Paper", naturalW: 1220 }
+      { tab: "table3", vpId: "viewportTable3", paperId: "reportTable3Paper", naturalW: 1220 },
+      { tab: "table4", vpId: "viewportTable4", paperId: "reportTable4Paper", naturalW: 960 }
     ];
 
     mapping.forEach(({ tab, vpId, paperId, naturalW }) => {
@@ -1044,7 +1053,7 @@
     $("examVenue").value = db.settings.defaultExamVenue || "弘光科技大學";
     $("examCoach").value = db.settings.defaultCoach || "C. Chen_";
     $("examStudentsContainer").innerHTML = "";
-    addExamineeRow({ name: "", classType: defCls, examLevel: "", examMode: "定位模式", examExtra: "" });
+    addExamineeRow({ name: "", classType: defCls, examLevel: "", examMode: "定位", examExtra: "" });
     updateExamT3Preview();
 
     $("otherTitle").value = "";
@@ -1485,7 +1494,7 @@
     container.appendChild(row);
   }
 
-  function addExamineeRow(data = { name: "", classType: "", examLevel: "", examMode: "定位模式", examExtra: "", examDetail: "" }, allowLegacy = false) {
+  function addExamineeRow(data = { name: "", classType: "", examLevel: "", examMode: "定位", examExtra: "", examDetail: "" }, allowLegacy = false) {
     const container = $("examStudentsContainer");
     const row = document.createElement("div");
     row.className = "sub-row-item exam-student-row";
@@ -1494,16 +1503,16 @@
 
     // 若為舊資料僅有 examDetail，嘗試保留顯示於補充/自訂欄位
     let initLevel = (data.examLevel || "").trim();
-    let initMode = (data.examMode || "").trim();
+    let initMode = normalizeExamModeLabel(data.examMode);
     let initExtra = (data.examExtra || "").trim();
     if (!initLevel && !initMode && !initExtra && data.examDetail) {
       const raw = String(data.examDetail).replace(/\n/g, " ").trim();
-      if (raw.includes("姿態")) initMode = "姿態模式";
-      else if (raw.includes("GPS") || raw.includes("定位")) initMode = "定位模式";
+      if (raw.includes("姿態")) initMode = "姿態";
+      else if (raw.includes("GPS") || raw.includes("定位")) initMode = "定位";
       else initMode = "不指定";
       initExtra = raw;
     }
-    if (!initMode) initMode = "定位模式";
+    if (!initMode) initMode = "定位";
 
     const levels = getExamLevelsList();
     const hasInitInList = !initLevel || levels.includes(initLevel);
@@ -1513,7 +1522,7 @@
       !hasInitInList ? `<option value="${escapeHtml(initLevel)}" selected>${escapeHtml(initLevel)}</option>` : ""
     ].join("");
 
-    const modeList = ["定位模式", "姿態模式", "定位+姿態", "不指定"];
+    const modeList = ["定位", "姿態", "定位+姿態", "不指定"];
     const modeOptions = modeList
       .map((m) => `<option value="${m}" ${m === initMode ? "selected" : ""}>${m}</option>`)
       .join("");
@@ -1550,7 +1559,7 @@
 
       // 連動學員名冊裡的「報考資訊」(examInfoNote / examLevel / examMode / examExtra)
       let matchedLevel = (found.examLevel || "").trim();
-      let matchedMode = (found.examMode || "").trim();
+      let matchedMode = normalizeExamModeLabel(found.examMode);
       let matchedExtra = (found.examExtra || "").trim();
       const rawNote = (found.examInfoNote || "").trim();
 
@@ -1571,10 +1580,10 @@
             matchedMode = "定位+姿態";
             rest = rest.replace(/\(?\s*定位\+姿態\s*\)?/g, "").trim();
           } else if (rest.includes("姿態模式") || rest.includes("姿態")) {
-            matchedMode = "姿態模式";
+            matchedMode = "姿態";
             rest = rest.replace(/\(?\s*姿態模式\s*\)?/g, "").replace(/\(?\s*姿態\s*\)?/g, "").trim();
           } else if (rest.includes("定位模式") || rest.includes("定位") || rest.includes("GPS")) {
-            matchedMode = "定位模式";
+            matchedMode = "定位";
             rest = rest.replace(/\(?\s*定位模式\s*\)?/g, "").replace(/\(?\s*定位\s*\)?/g, "").replace(/\(?\s*GPS\s*\)?/g, "").trim();
           }
         }
@@ -1593,7 +1602,7 @@
         }
         levelSelect.value = matchedLevel;
       }
-      if (matchedMode && ["定位模式", "姿態模式", "定位+姿態", "不指定"].includes(matchedMode)) {
+      if (matchedMode && ["定位", "姿態", "定位+姿態", "不指定"].includes(matchedMode)) {
         modeSelect.value = matchedMode;
       }
       if (matchedExtra) {
@@ -1623,7 +1632,7 @@
       } else {
         nameInput.value = "";
         levelSelect.value = "";
-        modeSelect.value = "定位模式";
+        modeSelect.value = "定位";
         extraInput.value = "";
       }
       updateExamT3Preview();
@@ -1659,7 +1668,7 @@
       coachName: $("examCoach").value.trim(),
       examinees: examinees.length > 0
         ? examinees
-        : [{ name: "(尚未輸入考生)", classType: "1V1班", examLevel: "", examMode: "定位模式", examExtra: "" }]
+        : [{ name: "(尚未輸入考生)", classType: "1V1班", examLevel: "", examMode: "定位", examExtra: "" }]
     };
     const lines = formatExamLinesForT3(previewTask);
     box.innerHTML = lines.map((ln) => `<div>${escapeHtml(ln)}</div>`).join("");
@@ -1750,15 +1759,38 @@
       }
     });
 
-    // 教學表3色塊底色 (色塊1~5 視覺按鈕 + 自選顏色)
+    // 教學表3色塊底色 (色塊1~5 視覺按鈕 + 點左邊色格直接改色 + 自選顏色)
     const tcBar = $("teachingColorPickerBar");
     if (tcBar) {
       tcBar.querySelectorAll("[data-tcard-color]").forEach((btn) => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", (e) => {
+          if (e.target && e.target.classList.contains("tc-inline-color")) return;
           $("teachingCardColor").value = btn.dataset.tcardColor;
           $("chkUseCustomTaskColor").checked = false;
           $("customTaskColorWrap").style.display = "none";
           syncTeachingColorPickerUi(btn.dataset.tcardColor, "");
+        });
+      });
+
+      tcBar.querySelectorAll("[data-tcard-edit-color]").forEach((inp) => {
+        const updateBlockColor = (hex) => {
+          const colorKey = inp.dataset.tcardEditColor;
+          const parentBtn = inp.closest("[data-tcard-color]");
+          if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
+          db.settings.colors[colorKey] = hex;
+          if (parentBtn) {
+            $("teachingCardColor").value = parentBtn.dataset.tcardColor;
+            $("chkUseCustomTaskColor").checked = false;
+            $("customTaskColorWrap").style.display = "none";
+          }
+          saveDatabase(db);
+          applyThemeColors();
+          renderTable3();
+        };
+        inp.addEventListener("input", (e) => updateBlockColor(e.target.value));
+        inp.addEventListener("change", (e) => {
+          updateBlockColor(e.target.value);
+          showToast("🎨 已更新色塊顏色並同步至表3！");
         });
       });
     }
@@ -2448,7 +2480,7 @@
   // 取得表3單筆任務色塊預設自動顯示的多行文字 (供點開色塊編輯時預填！)
   function getAutoTextForT3Task(t) {
     if (t.category === "teaching") {
-      const areaTag = t.teachingArea === "中彰" ? `🛩️${t.teachingArea}` : t.teachingArea;
+      const areaTag = t.teachingArea || "";
       const timeRange = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
       const stLines = (t.studentsList || []).map((s) => `${s.name} ${s.detail || ""}`.trim());
       return [`${timeRange} ${areaTag}`.trim(), ...stLines].join("\n");
@@ -3031,6 +3063,7 @@
     renderTable1();
     renderTable2();
     renderTable3();
+    renderTable4();
     renderStudentsTab();
     renderSettingsTab();
     requestAnimationFrame(applyMobileReportZoom);
@@ -4097,8 +4130,7 @@
                 </div>
               `;
             } else {
-              const areaTag =
-                t.teachingArea === "中彰" ? `🛩️${escapeHtml(t.teachingArea)}` : escapeHtml(t.teachingArea);
+              const areaTag = escapeHtml(t.teachingArea || "");
               const timeRange = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
               const stLines = (t.studentsList || [])
                 .map((s) => `<div>${escapeHtml(s.name)} ${escapeHtml(s.detail || "")}</div>`)
@@ -4230,6 +4262,333 @@
         openCellCustomModal("t3_cell", td.dataset.t3CellDate);
       });
     });
+  }
+
+  // =========================================================================
+  // 表4：工時統計（週工時 & 月工時，任務 / 教學 / 交通往返時間分開計算）
+  // =========================================================================
+  function round1(num) {
+    return Math.round((Number(num) || 0) * 10) / 10;
+  }
+
+  function calcDurationHours(startTime, endTime) {
+    if (!startTime || !endTime) return 0;
+    const sp = String(startTime).split(":").map(Number);
+    const ep = String(endTime).split(":").map(Number);
+    if (sp.length < 2 || ep.length < 2 || sp.some(Number.isNaN) || ep.some(Number.isNaN)) return 0;
+    const diffMins = (ep[0] * 60 + ep[1]) - (sp[0] * 60 + sp[1]);
+    if (diffMins <= 0) return 0;
+    return round1(diffMins / 60);
+  }
+
+  function formatTaskDescForT4(t) {
+    const timeStr = t.startTime ? `${t.startTime}${t.endTime ? "~" + t.endTime : ""}` : "";
+    const icons = getCategoryIcons();
+    if (t.category === "teaching") {
+      const area = t.teachingArea || "教學";
+      const stParts = (t.studentsList || []).map((s) => {
+        const cls = s.classType ? `(${s.classType})` : "";
+        return `${cls}${s.name}${s.detail ? " " + s.detail : ""}`.trim();
+      });
+      return `${icons.teaching} 【${area}】${stParts.join("、")}${timeStr ? " [" + timeStr + "]" : ""}`;
+    }
+    if (t.category === "exam") {
+      const venue = t.examVenue || "陪考";
+      const exParts = (t.examinees || []).map((ex) => {
+        const cls = formatExamClassLabel(ex.classType);
+        return `${cls ? "(" + cls + ")" : ""}${ex.name}`;
+      });
+      return `${icons.exam} 陪考【${venue}】${exParts.join("、")}${timeStr ? " [" + timeStr + "]" : ""}`;
+    }
+    if (t.category === "aerial") {
+      const proj = (t.projectName || "航拍任務").replace(/\n/g, " ");
+      return `${icons.aerial} 航拍：${proj}${timeStr ? " [" + timeStr + "]" : ""}`;
+    }
+    return `${icons.other} ${(t.title || "其他事項").replace(/\n/g, " ")}${timeStr ? " [" + timeStr + "]" : ""}`;
+  }
+
+  function buildTable4Data(ym) {
+    const weeks = buildMondayFirstCalendarWeeks(ym);
+    const mTasks = getMonthTasks(ym);
+
+    const weekGroups = [];
+    let monthTaskHr = 0;
+    let monthTeachHr = 0;
+    let monthTrafficHr = 0;
+    let monthDriveMins = 0;
+    let monthWorkDays = 0;
+
+    weeks.forEach((week, wIdx) => {
+      const inMonthCells = week.filter((c) => c.inMonth);
+      if (inMonthCells.length === 0) return;
+
+      const startLabel = `${inMonthCells[0].month}/${inMonthCells[0].day}`;
+      const endLabel = `${inMonthCells[inMonthCells.length - 1].month}/${inMonthCells[inMonthCells.length - 1].day}`;
+      const rows = [];
+      let weekTaskHr = 0;
+      let weekTeachHr = 0;
+      let weekTrafficHr = 0;
+
+      inMonthCells.forEach((cell) => {
+        const dayTasks = mTasks.filter((t) => t.date === cell.dateStr);
+        if (dayTasks.length === 0) return;
+
+        let dayTaskHr = 0;
+        let dayTeachHr = 0;
+        let dayDriveMins = 0;
+        const descLines = [];
+
+        dayTasks.forEach((t) => {
+          const hrs = calcDurationHours(t.startTime, t.endTime);
+          if (t.category === "teaching") {
+            dayTeachHr += hrs;
+          } else {
+            dayTaskHr += hrs;
+          }
+          if (t.hasTraffic && !t.timeNotCounted) {
+            dayDriveMins += Number(t.driveMinutes) || 0;
+          }
+          descLines.push(formatTaskDescForT4(t));
+        });
+
+        dayTaskHr = round1(dayTaskHr);
+        dayTeachHr = round1(dayTeachHr);
+        // 交通往返時間 = 分鐘數 / 60，四捨五入至小數點1位
+        const dayTrafficHr = dayDriveMins > 0 ? round1(dayDriveMins / 60) : 0;
+        const dayTotalHr = round1(dayTaskHr + dayTeachHr + dayTrafficHr);
+
+        weekTaskHr = round1(weekTaskHr + dayTaskHr);
+        weekTeachHr = round1(weekTeachHr + dayTeachHr);
+        weekTrafficHr = round1(weekTrafficHr + dayTrafficHr);
+
+        monthDriveMins += dayDriveMins;
+        monthWorkDays += 1;
+
+        rows.push({
+          dateStr: cell.dateStr,
+          dateLabel: formatDateSlashWithWeekday(cell.dateStr),
+          descLines,
+          taskHr: dayTaskHr,
+          teachHr: dayTeachHr,
+          driveMins: dayDriveMins,
+          trafficHr: dayTrafficHr,
+          totalHr: dayTotalHr
+        });
+      });
+
+      if (rows.length > 0) {
+        const weekTotalHr = round1(weekTaskHr + weekTeachHr + weekTrafficHr);
+        monthTaskHr = round1(monthTaskHr + weekTaskHr);
+        monthTeachHr = round1(monthTeachHr + weekTeachHr);
+        monthTrafficHr = round1(monthTrafficHr + weekTrafficHr);
+
+        weekGroups.push({
+          weekNum: wIdx + 1,
+          rangeLabel: `${startLabel} ~ ${endLabel}`,
+          rows,
+          weekTaskHr,
+          weekTeachHr,
+          weekTrafficHr,
+          weekTotalHr
+        });
+      }
+    });
+
+    const monthTotalHr = round1(monthTaskHr + monthTeachHr + monthTrafficHr);
+    return {
+      weekGroups,
+      monthTaskHr,
+      monthTeachHr,
+      monthTrafficHr,
+      monthTotalHr,
+      monthDriveMins,
+      monthWorkDays
+    };
+  }
+
+  function fmtHr(n) {
+    const v = round1(n);
+    return v > 0 ? v.toFixed(1) : "—";
+  }
+
+  function renderTable4() {
+    const paper = $("reportTable4Paper");
+    const cardsBox = $("t4MonthSummaryCards");
+    const { rocYear, month } = parseYearMonth(currentMonth);
+    const data = buildTable4Data(currentMonth);
+
+    if ($("tabSumHours")) {
+      $("tabSumHours").textContent = `${data.monthTotalHr.toFixed(1)}h`;
+    }
+
+    if (cardsBox) {
+      cardsBox.innerHTML = `
+        <div class="stat-card aerial">
+          <div class="stat-label">🚁 本月任務時數</div>
+          <div class="stat-value">${data.monthTaskHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
+          <div class="stat-sub">航拍 / 陪考 / 其他</div>
+        </div>
+        <div class="stat-card teaching">
+          <div class="stat-label">🎓 本月教學時數</div>
+          <div class="stat-value">${data.monthTeachHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
+          <div class="stat-sub">場地實操教學</div>
+        </div>
+        <div class="stat-card traffic">
+          <div class="stat-label">🚗 本月交通往返</div>
+          <div class="stat-value">${data.monthTrafficHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
+          <div class="stat-sub">共 ${data.monthDriveMins} 分鐘 (÷60四捨五入)</div>
+        </div>
+        <div class="stat-card exam">
+          <div class="stat-label">⏱️ 本月總工時</div>
+          <div class="stat-value">${data.monthTotalHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
+          <div class="stat-sub">出勤 ${data.monthWorkDays} 天 (純作業 ${round1(data.monthTaskHr + data.monthTeachHr).toFixed(1)}h)</div>
+        </div>
+      `;
+    }
+
+    if (!paper) return;
+
+    let tbodyHtml = "";
+    if (data.weekGroups.length === 0) {
+      tbodyHtml = `
+        <tr>
+          <td colspan="6" style="text-align:center; padding:30px; color:#64748b;">
+            ${rocYear}年${month}月 尚無任務或教學紀錄，無法統計工時。
+          </td>
+        </tr>
+      `;
+    } else {
+      data.weekGroups.forEach((wg) => {
+        tbodyHtml += `
+          <tr class="t4-week-header-row">
+            <td colspan="6">📅 第 ${wg.weekNum} 週（${escapeHtml(wg.rangeLabel)}）</td>
+          </tr>
+        `;
+        wg.rows.forEach((r) => {
+          const linesHtml = r.descLines.map((ln) => `<div class="t4-item-line">${escapeHtml(ln)}</div>`).join("");
+          const trafficCell = r.trafficHr > 0
+            ? `${r.trafficHr.toFixed(1)}<div style="font-size:0.72rem; color:#64748b; font-weight:600;">(${r.driveMins}分)</div>`
+            : "—";
+          tbodyHtml += `
+            <tr>
+              <td class="t4-col-date">${escapeHtml(r.dateLabel)}</td>
+              <td class="t4-col-desc">${linesHtml}</td>
+              <td class="t4-col-num">${fmtHr(r.taskHr)}</td>
+              <td class="t4-col-num">${fmtHr(r.teachHr)}</td>
+              <td class="t4-col-num">${trafficCell}</td>
+              <td class="t4-col-num">${r.totalHr.toFixed(1)}</td>
+            </tr>
+          `;
+        });
+        tbodyHtml += `
+          <tr class="t4-week-subtotal-row">
+            <td colspan="2" style="text-align:right;">第 ${wg.weekNum} 週工時小計（純作業 ${round1(wg.weekTaskHr + wg.weekTeachHr).toFixed(1)} hr）</td>
+            <td class="t4-col-num">${wg.weekTaskHr.toFixed(1)}</td>
+            <td class="t4-col-num">${wg.weekTeachHr.toFixed(1)}</td>
+            <td class="t4-col-num">${wg.weekTrafficHr.toFixed(1)}</td>
+            <td class="t4-col-num">${wg.weekTotalHr.toFixed(1)}</td>
+          </tr>
+        `;
+      });
+
+      tbodyHtml += `
+        <tr class="t4-month-total-row">
+          <td colspan="2" style="text-align:right;">${rocYear}年${month}月 月工時總計（純作業 ${round1(data.monthTaskHr + data.monthTeachHr).toFixed(1)} hr）</td>
+          <td class="t4-col-num">${data.monthTaskHr.toFixed(1)}</td>
+          <td class="t4-col-num">${data.monthTeachHr.toFixed(1)}</td>
+          <td class="t4-col-num">${data.monthTrafficHr.toFixed(1)}</td>
+          <td class="t4-col-num">${data.monthTotalHr.toFixed(1)}</td>
+        </tr>
+      `;
+    }
+
+    paper.innerHTML = `
+      <div class="cal-report-title" style="justify-content:space-between; margin-bottom:12px;">
+        <span style="font-size:1.35rem; font-weight:800;">⏱️ ${rocYear}年${month}月 工時統計表（週工時 ＆ 月工時）</span>
+        <span style="font-size:0.84rem; font-weight:600; color:#475569;">單位：小時 (hr)</span>
+      </div>
+      <table class="t4-table">
+        <thead>
+          <tr>
+            <th class="t4-col-date">日期<br>(星期)</th>
+            <th class="t4-col-desc" style="text-align:center;">任務 / 教學內容（含場地與班別）</th>
+            <th class="t4-col-num">任務時數<br>(hr)</th>
+            <th class="t4-col-num">教學時數<br>(hr)</th>
+            <th class="t4-col-num">交通往返<br>(hr)</th>
+            <th class="t4-col-num">單日合計<br>(hr)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tbodyHtml}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function exportTable4Excel() {
+    const { rocYear, month } = parseYearMonth(currentMonth);
+    const data = buildTable4Data(currentMonth);
+
+    let rowsHtml = "";
+    data.weekGroups.forEach((wg) => {
+      rowsHtml += `<tr><td colspan="6" style="background:#e2e8f0; font-weight:bold; border:1px solid #444; padding:6px;">第 ${wg.weekNum} 週（${escapeHtml(wg.rangeLabel)}）</td></tr>`;
+      wg.rows.forEach((r) => {
+        const desc = r.descLines.map(escapeHtml).join('<br style="mso-data-placement:same-cell;"/>');
+        rowsHtml += `
+          <tr>
+            <td style="border:1px solid #444; text-align:center; font-weight:bold;">${escapeHtml(r.dateLabel)}</td>
+            <td style="border:1px solid #444; padding:5px;">${desc}</td>
+            <td style="border:1px solid #444; text-align:center;">${fmtHr(r.taskHr)}</td>
+            <td style="border:1px solid #444; text-align:center;">${fmtHr(r.teachHr)}</td>
+            <td style="border:1px solid #444; text-align:center;">${r.trafficHr > 0 ? r.trafficHr.toFixed(1) : "—"}</td>
+            <td style="border:1px solid #444; text-align:center; font-weight:bold;">${r.totalHr.toFixed(1)}</td>
+          </tr>
+        `;
+      });
+      rowsHtml += `
+        <tr style="background:#eff6ff; font-weight:bold;">
+          <td colspan="2" style="border:1px solid #3b82f6; text-align:right; padding:6px;">第 ${wg.weekNum} 週工時小計</td>
+          <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekTaskHr.toFixed(1)}</td>
+          <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekTeachHr.toFixed(1)}</td>
+          <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekTrafficHr.toFixed(1)}</td>
+          <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekTotalHr.toFixed(1)}</td>
+        </tr>
+      `;
+    });
+
+    rowsHtml += `
+      <tr style="background:#fef3c7; font-weight:bold; font-size:11pt;">
+        <td colspan="2" style="border:2px solid #000; text-align:right; padding:8px;">${rocYear}年${month}月 月工時總計</td>
+        <td style="border:2px solid #000; text-align:center;">${data.monthTaskHr.toFixed(1)}</td>
+        <td style="border:2px solid #000; text-align:center;">${data.monthTeachHr.toFixed(1)}</td>
+        <td style="border:2px solid #000; text-align:center;">${data.monthTrafficHr.toFixed(1)}</td>
+        <td style="border:2px solid #000; text-align:center;">${data.monthTotalHr.toFixed(1)}</td>
+      </tr>
+    `;
+
+    const html = `
+      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+      <head><meta charset="UTF-8"></head>
+      <body style="font-family:'Microsoft JhengHei',sans-serif;">
+        <h2>${rocYear}年${month}月 工時統計表（週工時 & 月工時）</h2>
+        <table style="border-collapse:collapse; border:2px solid #000;">
+          <thead>
+            <tr style="background:#f1f5f9;">
+              <th style="border:2px solid #000; width:110px; padding:8px;">日期(星期)</th>
+              <th style="border:2px solid #000; width:380px; padding:8px;">任務 / 教學內容（含場地與班別）</th>
+              <th style="border:2px solid #000; width:90px; padding:8px;">任務時數(hr)</th>
+              <th style="border:2px solid #000; width:90px; padding:8px;">教學時數(hr)</th>
+              <th style="border:2px solid #000; width:90px; padding:8px;">交通往返(hr)</th>
+              <th style="border:2px solid #000; width:90px; padding:8px;">單日合計(hr)</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </body></html>
+    `;
+
+    downloadBlob(new Blob(["\ufeff" + html], { type: "application/vnd.ms-excel;charset=utf-8" }), `表4_工時統計_${rocYear}年${month}月.xls`);
+    showToast("📊 已匯出 表4 工時統計 Excel 檔案！");
   }
 
   // =========================================================================
@@ -5432,6 +5791,7 @@
     $("btnExportT1Excel").addEventListener("click", exportTable1Excel);
     $("btnExportT2Excel").addEventListener("click", () => exportCalendarExcel(false));
     $("btnExportT3Excel").addEventListener("click", () => exportCalendarExcel(true));
+    $("btnExportT4Excel").addEventListener("click", exportTable4Excel);
 
     $("btnExportT1Png").addEventListener("click", () => {
       const { rocYear, month } = parseYearMonth(currentMonth);
