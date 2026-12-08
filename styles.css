@@ -1274,21 +1274,21 @@ textarea.form-control {
   font-weight: 600;
 }
 
-/* 表1 說明欄：全部置中；上行緊湊 (鹿港——目的地——鹿港)，下行 (30) 精準置中對齊左右「鹿港」 */
+/* 表1 說明欄：全部統一靠左對齊；上行緊湊 (鹿港——目的地——鹿港)，下行 (30) 精準置中對齊左右「——」正下方 */
 .t1-col-desc {
-  text-align: center;
+  text-align: left;
 }
 
 .t1-trip-block {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   width: 100%;
 }
 
 .t1-trip-grid {
   display: inline-grid;
-  grid-template-columns: auto auto auto;
+  grid-template-columns: auto auto auto auto auto;
   align-items: center;
   justify-items: center;
   row-gap: 1px;
@@ -1297,11 +1297,8 @@ textarea.form-control {
   line-height: 1.45;
 }
 
-.t1-pt-origin {
-  white-space: nowrap;
-  text-align: center;
-}
-
+.t1-pt-origin,
+.t1-pt-dash,
 .t1-pt-mid {
   white-space: nowrap;
   text-align: center;

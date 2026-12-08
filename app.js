@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.5.4";
+  const APP_VERSION = "1.5.5";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -3312,11 +3312,15 @@
       <div class="t1-trip-block">
         <div class="t1-trip-grid">
           <span class="t1-pt-origin">${escapeHtml(t.origin)}</span>
-          <span class="t1-pt-mid">——${escapeHtml(t.destination)}——</span>
+          <span class="t1-pt-dash">——</span>
+          <span class="t1-pt-mid">${escapeHtml(t.destination)}</span>
+          <span class="t1-pt-dash">——</span>
           <span class="t1-pt-origin">${escapeHtml(t.origin)}</span>
+          <span></span>
           <span class="t1-sub-km-l">${escapeHtml(leftBr)}</span>
           ${midNote}
           <span class="t1-sub-km-r">${escapeHtml(rightBr)}</span>
+          <span></span>
         </div>
       </div>
     `;
@@ -3347,7 +3351,7 @@
         const bgStyle = r.rowBg ? `style="background-color:${escapeHtml(r.rowBg)};"` : "";
         let descHtml = "";
         if (r.customDescText) {
-          descHtml = `<div style="font-weight:600; white-space:pre-line; text-align:center;">${escapeHtml(r.customDescText)}</div>`;
+          descHtml = `<div style="font-weight:600; white-space:pre-line; text-align:left;">${escapeHtml(r.customDescText)}</div>`;
         } else {
           descHtml = (r.trips || []).map((t) => renderTripHtmlForT1(t)).join("");
         }

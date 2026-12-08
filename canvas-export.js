@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.5.4)
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.5.5)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -225,51 +225,55 @@ window.ReportCanvasExporter = (function () {
         ctx.fillText(r.etagDisplay, x1 + colEtag / 2, curY + rh / 2);
         ctx.fillText(r.kmDisplay, x2 + colKm / 2, curY + rh / 2);
 
-        ctx.textAlign = "center";
+        ctx.textAlign = "left";
         if (r.customDescText) {
           ctx.font = `600 14.5px ${FONT_FAMILY}`;
           const lines = wrapTextLines(ctx, r.customDescText, colDesc - 24);
           lines.forEach((ln, li) => {
-            ctx.fillText(ln, x3 + colDesc / 2, curY + 18 + li * 22);
+            ctx.fillText(ln, x3 + 14, curY + 18 + li * 22);
           });
         } else {
           let ty = curY + 18;
-          const centerX = x3 + colDesc / 2;
+          const padL = x3 + 14;
           (r.trips || []).forEach((t) => {
             const info = formatTripLinesForCanvas(t);
             ctx.font = `600 14.5px ${FONT_FAMILY}`;
             ctx.fillStyle = "#111111";
 
             if (info.isMulti) {
-              ctx.textAlign = "center";
-              ctx.fillText(info.line1, centerX, ty, colDesc - 20);
+              ctx.textAlign = "left";
+              ctx.fillText(info.line1, padL, ty, colDesc - 24);
               ctx.fillStyle = "#1e293b";
-              ctx.fillText(info.line2, centerX, ty + 20, colDesc - 20);
+              ctx.fillText(info.line2, padL + 16, ty + 20, colDesc - 36);
             } else {
-              // 整塊水平置中：上行「鹿港」「——目的地——」「鹿港」緊湊相接，下行 (30) 精準對齊左右「鹿港」正下方
-              const midStr = `——${info.destination}——`;
+              // 全部統一靠左對齊：上行「鹿港——目的地——鹿港」，下行 (30) 精準對齊左右「——」正下方
+              const dashStr = "——";
               const wOrig = ctx.measureText(info.origin).width;
-              const maxTotalW = colDesc - 24;
-              const wMidRaw = ctx.measureText(midStr).width;
-              const scaleRatio = (wOrig * 2 + wMidRaw) > maxTotalW ? maxTotalW / (wOrig * 2 + wMidRaw) : 1;
-              const wOrigDraw = wOrig * scaleRatio;
-              const wMidDraw = wMidRaw * scaleRatio;
-              const totalW = wOrigDraw * 2 + wMidDraw;
-              const startX = centerX - totalW / 2;
-              const leftOrigCenterX = startX + wOrigDraw / 2;
-              const rightOrigCenterX = startX + totalW - wOrigDraw / 2;
+              const wDash = ctx.measureText(dashStr).width;
+              const wDest = ctx.measureText(info.destination).width;
+              const rawTotal = wOrig * 2 + wDash * 2 + wDest;
+              const maxW = colDesc - 24;
+              const ratio = rawTotal > maxW ? maxW / rawTotal : 1;
 
-              ctx.textAlign = "center";
-              ctx.fillText(info.origin, leftOrigCenterX, ty, wOrigDraw);
-              ctx.fillText(midStr, centerX, ty, wMidDraw);
-              ctx.fillText(info.origin, rightOrigCenterX, ty, wOrigDraw);
+              const dOrig = wOrig * ratio;
+              const dDash = wDash * ratio;
+              const dDest = wDest * ratio;
+
+              const leftDashCx = padL + dOrig + dDash / 2;
+              const destCx = padL + dOrig + dDash + dDest / 2;
+              const rightDashCx = padL + dOrig + dDash + dDest + dDash / 2;
+
+              ctx.textAlign = "left";
+              ctx.fillText(`${info.origin}${dashStr}${info.destination}${dashStr}${info.origin}`, padL, ty, maxW);
 
               ctx.fillStyle = "#1e293b";
-              ctx.fillText(info.leftBr, leftOrigCenterX, ty + 20);
+              ctx.textAlign = "center";
+              ctx.fillText(info.leftBr, leftDashCx, ty + 20);
               if (info.note) {
-                ctx.fillText(info.note, centerX, ty + 20, Math.max(80, wMidDraw));
+                ctx.fillText(info.note, destCx, ty + 20, Math.max(80, dDest));
               }
-              ctx.fillText(info.rightBr, rightOrigCenterX, ty + 20);
+              ctx.fillText(info.rightBr, rightDashCx, ty + 20);
+              ctx.textAlign = "left";
             }
             ty += 46;
           });
