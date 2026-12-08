@@ -11,15 +11,7 @@
    - 權限選擇 **`Public`**（免費版 GitHub Pages 需設為 Public；本系統資料只存在嫂子手機本機內，不會上傳至公開網頁伺服器，請安心）
    - 點擊 **`Create repository`**。
 2. 在新建好的儲存庫頁面中，點擊 **`uploading an existing file`**（或 `Add file` ➔ `Upload files`）。
-3. 打開電腦的 `e:\work3` 資料夾，將以下檔案與資料夾**全選並直接拖拉**進 GitHub 上傳框：
-   - `index.html`
-   - `manifest.json`
-   - `sw.js`
-   - `.nojekyll`
-   - `README.md`
-   - `css`（整個資料夾）
-   - `js`（整個資料夾）
-   - `icons`（整個資料夾）
+3. 打開電腦的 `e:\work3` 資料夾（已將所有檔案扁平化放在同一層，**完全沒有子資料夾**），直接 **`Ctrl + A` 全選所有檔案** 拖拉進上傳框（或點擊 `choose your files` 全選開啟）。
 4. 點擊下方的綠色按鈕 **`Commit changes`** 完成上傳。
 5. 開啟 GitHub Pages 網址：
    - 點擊儲存庫上方的 **`Settings`** ➔ 左側選單點 **`Pages`**。

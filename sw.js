@@ -1,22 +1,22 @@
 /* ==========================================================================
-   無人機工作派遣管制系統 - PWA Service Worker (GitHub Pages 相對路徑相容)
+   無人機工作派遣管制系統 - PWA Service Worker (單層扁平化架構，GitHub 網頁上傳最方便)
    採用「網路優先、離線快取備援 (Network-First)」策略：
    1. 有網路時自動抓取 GitHub Pages 最新修改版本，測試迭代免刪 App 重裝！
    2. 戶外飛場無訊號時，自動由快取載入完整介面離線操作。
    ========================================================================== */
 
-const CACHE_NAME = "drone-dispatch-pwa-v2";
+const CACHE_NAME = "drone-dispatch-pwa-v3";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./css/styles.css",
-  "./js/data.js",
-  "./js/canvas-export.js",
-  "./js/app.js",
-  "./icons/apple-touch-icon.png",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./styles.css",
+  "./data.js",
+  "./canvas-export.js",
+  "./app.js",
+  "./apple-touch-icon.png",
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
