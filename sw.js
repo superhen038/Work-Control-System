@@ -1,19 +1,18 @@
 /* ==========================================================================
-   無人機工作派遣管制系統 - PWA Service Worker (單層扁平化架構，GitHub 網頁上傳最方便)
-   採用「網路優先、離線快取備援 (Network-First)」策略：
-   1. 有網路時自動抓取 GitHub Pages 最新修改版本，測試迭代免刪 App 重裝！
-   2. 戶外飛場無訊號時，自動由快取載入完整介面離線操作。
+   無人機工作派遣管制系統 - PWA Service Worker (v1.3.0 - 由 宮驍衛 製作)
+   採用「強制繞過舊 HTTP 快取 (no-cache) 網路優先、離線備援」策略：
+   確保每次上傳新版至 GitHub Pages 後，手機與電腦皆立即取得最新程式與樣式！
    ========================================================================== */
 
-const CACHE_NAME = "drone-dispatch-pwa-v4";
+const CACHE_NAME = "drone-dispatch-pwa-v1.3.0";
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.json",
-  "./styles.css",
-  "./data.js",
-  "./canvas-export.js",
-  "./app.js",
+  "./manifest.json?v=1.3.0",
+  "./styles.css?v=1.3.0",
+  "./data.js?v=1.3.0",
+  "./canvas-export.js?v=1.3.0",
+  "./app.js?v=1.3.0",
   "./apple-touch-icon.png",
   "./icon-192.png",
   "./icon-512.png"
@@ -43,7 +42,7 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(new Request(event.request, { cache: "no-cache" }))
       .then((networkResp) => {
         if (networkResp && networkResp.status === 200) {
           const respClone = networkResp.clone();
@@ -51,6 +50,10 @@ self.addEventListener("fetch", (event) => {
         }
         return networkResp;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match("./index.html")))
+      .catch(() =>
+        caches
+          .match(event.request, { ignoreSearch: true })
+          .then((cached) => cached || caches.match("./index.html"))
+      )
   );
 });

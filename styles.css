@@ -788,10 +788,10 @@ textarea.form-control {
   filter: brightness(0.96);
 }
 
-/* 顏色設定網格 */
+/* 顏色設定網格與一鍵快選色票盤 */
 .color-picker-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
   gap: 10px;
 }
 
@@ -809,13 +809,128 @@ textarea.form-control {
 }
 
 .color-item-box input[type="color"] {
-  width: 38px;
-  height: 30px;
-  border: 1px solid #cbd5e1;
+  width: 42px;
+  height: 32px;
+  border: 1px solid #94a3b8;
   border-radius: 6px;
   padding: 1px;
   background: #ffffff;
   cursor: pointer;
+}
+
+.swatch-palette {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.swatch-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s, box-shadow 0.12s;
+  flex-shrink: 0;
+}
+
+.swatch-dot:hover,
+.swatch-dot:active {
+  transform: scale(1.12);
+}
+
+.swatch-dot.selected {
+  border-color: #0f62fe;
+  box-shadow: 0 0 0 3px rgba(15, 98, 254, 0.28);
+  transform: scale(1.1);
+}
+
+.color-current-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
+.color-current-bar input[type="color"] {
+  width: 40px;
+  height: 30px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  padding: 1px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.t3-calendar tbody td:not(.other-month) {
+  cursor: pointer;
+  transition: filter 0.12s;
+}
+
+.t3-calendar tbody td:not(.other-month):hover {
+  filter: brightness(0.98);
+}
+
+.t3-event-block:hover {
+  outline: 2px solid rgba(15, 98, 254, 0.55);
+}
+
+/* 頂部版本膠囊與底部版權宣告 */
+.version-pill {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  padding: 1px 7px;
+  border-radius: 999px;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+
+.creator-tag-mobile {
+  font-size: 0.74rem;
+  color: #93c5fd;
+  font-weight: 600;
+}
+
+.app-footer {
+  max-width: 1440px;
+  margin: 12px auto 28px;
+  padding: 16px 20px;
+  text-align: center;
+  color: #475569;
+  font-size: 0.83rem;
+  border-top: 1px solid #dbe3ee;
+}
+
+.app-footer-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.copyright-highlight {
+  font-weight: 800;
+  color: #1e293b;
+}
+
+@media (max-width: 768px) {
+  .app-footer {
+    margin-bottom: 0;
+    padding-bottom: calc(96px + var(--safe-bottom));
+  }
+  .main-container {
+    padding-bottom: 12px !important;
+  }
 }
 
 .checkbox-inline {
@@ -1731,6 +1846,7 @@ textarea.form-control {
   .mobile-bottom-nav,
   .mobile-workbench-segment,
   .report-toolbar,
+  .app-footer,
   .no-print,
   .toast-box,
   .modal-backdrop {

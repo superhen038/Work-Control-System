@@ -1,6 +1,6 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v2)
-   全面支援：自訂表頭、自訂配色、多點連續路線 (A→B→C)、單格/單列文字與底色自訂覆寫
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.3.0)
+   由 宮驍衛 製作
    ========================================================================== */
 
 window.ReportCanvasExporter = (function () {
@@ -36,7 +36,6 @@ window.ReportCanvasExporter = (function () {
     return result;
   }
 
-  // 將單趟交通紀錄轉為路線字串與括號里程字串 (支援一般往返與多點連續 A→B→C)
   function formatTripLinesForCanvas(t) {
     if (t.routeMode === "multistop" && Array.isArray(t.stops) && t.stops.length > 0) {
       const chain = [t.stops[0].from || t.origin || "起點"];
@@ -67,19 +66,18 @@ window.ReportCanvasExporter = (function () {
     const {
       rocYear,
       month,
-      groups,
+      rowsData,
       summary,
       settings,
       headers,
-      rowOverrides,
-      extraFooterNote,
-      formatDateLabel
+      footerOv
     } = payload;
 
     const colors = (settings && settings.colors) || {};
     const cEtagBg = colors.t1EtagBg || "#b4c6e7";
     const cKmBg = colors.t1KmBg || "#c5e0b4";
     const cTotalText = colors.t1TotalText || "#b45309";
+    const fOv = footerOv || {};
 
     const scale = 2;
     const W = 860;
@@ -99,22 +97,21 @@ window.ReportCanvasExporter = (function () {
     tmpCtx.font = `600 14.5px ${FONT_FAMILY}`;
 
     const headerH = 56;
-    const rowHeights = groups.length === 0
+    const rowHeights = rowsData.length === 0
       ? [64]
-      : groups.map((g) => {
-          const ov = (rowOverrides && rowOverrides[g.date]) || {};
-          if (ov.descText && ov.descText.trim()) {
-            const lines = wrapTextLines(tmpCtx, ov.descText.trim(), colDesc - 24);
+      : rowsData.map((r) => {
+          if (r.customDescText) {
+            const lines = wrapTextLines(tmpCtx, r.customDescText, colDesc - 24);
             return Math.max(54, lines.length * 22 + 16);
           }
-          return Math.max(54, g.trips.length * 48 + 12);
+          return Math.max(54, (r.trips ? r.trips.length : 1) * 48 + 12);
         });
 
     const tableBodyH = rowHeights.reduce((a, b) => a + b, 0);
     const sumBoxH = 60;
     const expCount = summary.expenses.length;
-    const extraNoteLines = extraFooterNote ? extraFooterNote.split("\n").filter(Boolean) : [];
-    const footerH = 124 + (expCount > 0 ? 28 + expCount * 24 : 0) + (extraNoteLines.length > 0 ? 14 + extraNoteLines.length * 22 : 0);
+    const extraNoteLines = fOv.extraFooterNote ? fOv.extraFooterNote.split("\n").filter(Boolean) : [];
+    const footerH = 126 + (expCount > 0 ? 28 + expCount * 24 : 0) + (extraNoteLines.length > 0 ? 14 + extraNoteLines.length * 22 : 0);
     const H = padY + topTitleH + headerH + tableBodyH + sumBoxH + footerH + padY;
 
     const canvas = document.createElement("canvas");
@@ -140,13 +137,11 @@ window.ReportCanvasExporter = (function () {
     const x3 = x2 + colKm;
     const y0 = padY + topTitleH;
 
-    // 標題列底色
     ctx.fillStyle = cEtagBg;
     ctx.fillRect(x1, y0, colEtag, headerH);
     ctx.fillStyle = cKmBg;
     ctx.fillRect(x2, y0, colKm, headerH);
 
-    // 標題文字
     ctx.fillStyle = "#111111";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -181,43 +176,45 @@ window.ReportCanvasExporter = (function () {
     ctx.stroke();
 
     let curY = y0 + headerH;
-    if (groups.length === 0) {
+    if (rowsData.length === 0) {
       ctx.fillStyle = "#64748b";
       ctx.font = `600 15px ${FONT_FAMILY}`;
       ctx.textAlign = "center";
-      ctx.fillText(`${rocYear}年${month}月 尚無勾選「開車往返」之交通紀錄`, x0 + tableW / 2, curY + 32);
+      ctx.fillText(`${rocYear}年${month}月 尚無交通紀錄`, x0 + tableW / 2, curY + 32);
       curY += 64;
     } else {
-      groups.forEach((g, idx) => {
+      rowsData.forEach((r, idx) => {
         const rh = rowHeights[idx];
-        const ov = (rowOverrides && rowOverrides[g.date]) || {};
+
+        if (r.rowBg) {
+          ctx.fillStyle = r.rowBg;
+          ctx.fillRect(x0, curY, colDate, rh);
+          ctx.fillRect(x3, curY, colDesc, rh);
+        }
 
         ctx.fillStyle = cEtagBg;
         ctx.fillRect(x1, curY, colEtag, rh);
         ctx.fillStyle = cKmBg;
         ctx.fillRect(x2, curY, colKm, rh);
 
-        const dispEtag = (ov.etagText !== undefined && ov.etagText !== "") ? ov.etagText : (g.etagSum > 0 ? fmtNum(g.etagSum) : "—");
-        const dispKm = (ov.kmText !== undefined && ov.kmText !== "") ? ov.kmText : (g.kmSum > 0 ? fmtNum(g.kmSum) : "—");
-
         ctx.fillStyle = "#111111";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.font = `700 15px ${FONT_FAMILY}`;
-        ctx.fillText(formatDateLabel(g.date), x0 + colDate / 2, curY + rh / 2);
-        ctx.fillText(dispEtag, x1 + colEtag / 2, curY + rh / 2);
-        ctx.fillText(dispKm, x2 + colKm / 2, curY + rh / 2);
+        ctx.fillText(r.dateLabel, x0 + colDate / 2, curY + rh / 2);
+        ctx.fillText(r.etagDisplay, x1 + colEtag / 2, curY + rh / 2);
+        ctx.fillText(r.kmDisplay, x2 + colKm / 2, curY + rh / 2);
 
         ctx.textAlign = "left";
-        if (ov.descText && ov.descText.trim()) {
+        if (r.customDescText) {
           ctx.font = `600 14.5px ${FONT_FAMILY}`;
-          const lines = wrapTextLines(ctx, ov.descText.trim(), colDesc - 24);
+          const lines = wrapTextLines(ctx, r.customDescText, colDesc - 24);
           lines.forEach((ln, li) => {
             ctx.fillText(ln, x3 + 14, curY + 18 + li * 22);
           });
         } else {
           let ty = curY + 18;
-          g.trips.forEach((t) => {
+          (r.trips || []).forEach((t) => {
             const info = formatTripLinesForCanvas(t);
             ctx.font = `600 14.5px ${FONT_FAMILY}`;
             ctx.fillStyle = "#111111";
@@ -240,7 +237,7 @@ window.ReportCanvasExporter = (function () {
         }
 
         ctx.strokeStyle = "#222222";
-        ctx.lineWidth = idx === groups.length - 1 ? 2.5 : 1.4;
+        ctx.lineWidth = idx === rowsData.length - 1 ? 2.5 : 1.4;
         ctx.beginPath();
         ctx.moveTo(x0, curY + rh);
         ctx.lineTo(x0 + tableW, curY + rh);
@@ -255,6 +252,10 @@ window.ReportCanvasExporter = (function () {
     ctx.strokeRect(x0, y0, tableW, headerH + tableBodyH);
 
     // 下方加總色塊
+    const dispSumEtag = fOv.sumEtagOverride || fmtNum(summary.totalEtag);
+    const dispSumKm = fOv.sumKmOverride || fmtNum(summary.totalKm);
+    const dispGrand = fOv.grandOverride || `$${summary.grandTotal}`;
+
     ctx.fillStyle = cEtagBg;
     ctx.fillRect(x1, curY, colEtag, sumBoxH);
     ctx.fillStyle = cKmBg;
@@ -263,18 +264,26 @@ window.ReportCanvasExporter = (function () {
     ctx.fillStyle = "#111111";
     ctx.textAlign = "center";
     ctx.font = `900 17px ${FONT_FAMILY}`;
-    ctx.fillText(fmtNum(summary.totalEtag), x1 + colEtag / 2, curY + 21);
+    ctx.fillText(dispSumEtag, x1 + colEtag / 2, curY + 21);
     ctx.fillText("$", x1 + colEtag / 2, curY + 43);
-    ctx.fillText(fmtNum(summary.totalKm), x2 + colKm / 2, curY + 21);
+    ctx.fillText(dispSumKm, x2 + colKm / 2, curY + 21);
     ctx.fillText("km", x2 + colKm / 2, curY + 43);
 
     const kmUnit = settings.evKmPerUnit || 6;
     const priceUnit = settings.evPricePerUnit || 5;
     ctx.textAlign = "left";
-    ctx.font = `600 15px ${FONT_FAMILY}`;
-    ctx.fillText("電車電費計算方式：", x3 + 14, curY + 20);
-    ctx.font = `800 15.5px ${FONT_FAMILY}`;
-    ctx.fillText(`(${fmtNum(summary.totalKm)}/${fmtNum(kmUnit)}km)*${fmtNum(priceUnit)}元=${summary.evCost} (四捨五入)`, x3 + 14, curY + 43);
+    if (fOv.formulaOverride && fOv.formulaOverride.trim()) {
+      const fLines = fOv.formulaOverride.trim().split("\n");
+      ctx.font = `700 15px ${FONT_FAMILY}`;
+      fLines.slice(0, 2).forEach((ln, i) => {
+        ctx.fillText(ln, x3 + 14, curY + 20 + i * 22);
+      });
+    } else {
+      ctx.font = `600 15px ${FONT_FAMILY}`;
+      ctx.fillText("電車電費計算方式：", x3 + 14, curY + 20);
+      ctx.font = `800 15.5px ${FONT_FAMILY}`;
+      ctx.fillText(`(${fmtNum(summary.totalKm)}/${fmtNum(kmUnit)}km)*${fmtNum(priceUnit)}元=${summary.evCost} (四捨五入)`, x3 + 14, curY + 43);
+    }
 
     let fy = curY + sumBoxH + 24;
     ctx.font = `600 15.5px ${FONT_FAMILY}`;
@@ -298,7 +307,7 @@ window.ReportCanvasExporter = (function () {
     fy += 32;
     ctx.font = `900 19px ${FONT_FAMILY}`;
     ctx.fillStyle = cTotalText;
-    ctx.fillText(`${month}月申請總費用為：$${summary.grandTotal}`, x0, fy);
+    ctx.fillText(`${month}月申請總費用為：${dispGrand.startsWith("$") ? dispGrand : "$" + dispGrand}`, x0, fy);
 
     if (extraNoteLines.length > 0) {
       fy += 10;
@@ -317,7 +326,7 @@ window.ReportCanvasExporter = (function () {
   // 繪製 表2：簡明任務休假月曆
   // =========================================================================
   function renderTable2Canvas(payload) {
-    const { title, weeks, dayMeta, monthTasks, getTable2DayItems, colors, cellOverrides } = payload;
+    const { title, weeks, dayMeta, monthTasks, getTable2DayItems, colors, cellOverrides, getAutoTextLinesForT2 } = payload;
     const c = colors || {};
     const cLeave = c.calLeaveBg || "#c6dfb8";
     const cWork = c.calWorkBg || "#f7d0b3";
@@ -395,37 +404,48 @@ window.ReportCanvasExporter = (function () {
         const info = getTable2DayItems(dayTasks);
         const dateLabel = `${cell.month}/${cell.day}`;
 
-        // 若使用者對此格有「自訂文字或自訂底色」覆寫
-        if ((ov.customText && ov.customText.trim()) || ov.customBg) {
+        const hasCustomText = ov.hasCustomText === true || (ov.customText !== undefined && ov.customText !== "");
+        if (hasCustomText || ov.customBg || ov.customFg) {
+          const isFullAerial = info.aerialList.length > 0 && info.examList.length === 0 && info.regions.length === 0;
+          const isFullExam = info.examList.length > 0 && info.regions.length === 0 && info.aerialList.length === 0;
           const hasWork = info.examList.length > 0 || info.aerialList.length > 0 || info.regions.length > 0;
-          const fallbackBg = hasWork ? cWork : (meta.isLeave ? cLeave : "#ffffff");
+
+          let fallbackBg = "#ffffff";
+          let fallbackFg = "#111111";
+          if (isFullAerial) {
+            fallbackBg = info.aerialList[0].customBg || cAerialBg;
+            fallbackFg = info.aerialList[0].customFg || cAerialFg;
+          } else if (isFullExam) {
+            fallbackBg = info.examList[0].customBg || cExamBg;
+            fallbackFg = info.examList[0].customFg || cExamFg;
+          } else if (hasWork) {
+            fallbackBg = cWork;
+          } else if (meta.isLeave) {
+            fallbackBg = cLeave;
+          }
+
           ctx.fillStyle = ov.customBg || fallbackBg;
           ctx.fillRect(cx, ry, colW, cellH);
 
-          const fg = ov.customFg || "#111111";
+          const fg = ov.customFg || fallbackFg;
           ctx.fillStyle = fg;
           ctx.textAlign = "center";
           ctx.font = `600 24px ${FONT_FAMILY}`;
           ctx.fillText(dateLabel, cx + colW / 2, ry + 24);
 
-          if (ov.customText && ov.customText.trim()) {
-            const cLines = ov.customText.trim().split("\n");
-            const startY = cLines.length >= 2 ? ry + 58 : ry + 72;
-            ctx.font = `600 21px ${FONT_FAMILY}`;
-            cLines.forEach((ln, li) => {
-              ctx.fillText(ln, cx + colW / 2, startY + li * 28);
-            });
-          } else {
-            info.regions.forEach((r, idx) => {
-              ctx.fillStyle = ov.customFg || (r.isBlueText ? cBlueText : cNormalText);
-              ctx.font = `600 22px ${FONT_FAMILY}`;
-              ctx.fillText(r.label, cx + colW / 2, ry + 66 + idx * 30);
-            });
-          }
+          const linesToDraw = hasCustomText
+            ? String(ov.customText || "").split("\n").filter(Boolean)
+            : (getAutoTextLinesForT2 ? getAutoTextLinesForT2(info) : []);
+
+          const startY = linesToDraw.length >= 2 ? ry + 58 : ry + 72;
+          ctx.font = `600 21px ${FONT_FAMILY}`;
+          linesToDraw.forEach((ln, li) => {
+            ctx.fillStyle = ov.customFg || (ln === "中彰" && !isFullAerial && !isFullExam ? cBlueText : fg);
+            ctx.fillText(ln, cx + colW / 2, startY + li * 28);
+          });
           return;
         }
 
-        // 整格純航拍
         if (info.aerialList.length > 0 && info.examList.length === 0 && info.regions.length === 0) {
           const t0 = info.aerialList[0];
           const firstLine = (t0.projectName || "").split("\n")[0];
@@ -440,7 +460,6 @@ window.ReportCanvasExporter = (function () {
           return;
         }
 
-        // 整格純陪考
         if (info.examList.length > 0 && info.regions.length === 0 && info.aerialList.length === 0) {
           const t0 = info.examList[0];
           ctx.fillStyle = t0.customBg || cExamBg;
@@ -535,12 +554,18 @@ window.ReportCanvasExporter = (function () {
     const tmpCtx = tmpCanvas.getContext("2d");
     tmpCtx.font = `700 12.5px ${FONT_FAMILY}`;
 
-    function buildCellBlocks(dayTasks, extraText) {
+    function buildCellBlocks(dayTasks, ov) {
       const blocks = dayTasks.map((t) => {
+        const hasCustomT3Text = t.customT3Text !== undefined && t.customT3Text !== "";
+
         if (t.category === "teaching") {
           const defaultBg = t.cardColor === "pink" ? cTeachPink : t.cardColor === "yellow" ? cTeachYellow : cTeachBlue;
           const bg = t.customBg || defaultBg;
-          const fg = t.customBg ? (t.customFg || "#ffffff") : "#0f172a";
+          const fg = t.customFg || "#0f172a";
+          if (hasCustomT3Text) {
+            const lines = wrapTextLines(tmpCtx, t.customT3Text, colW - 14);
+            return { type: "customLeft", bg, fg, lines, h: lines.length * 17 + 10 };
+          }
           const areaStr = t.teachingArea === "中彰" ? `🛩️${t.teachingArea}` : t.teachingArea;
           const headLeft = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
           const lines = [];
@@ -550,7 +575,14 @@ window.ReportCanvasExporter = (function () {
           });
           return { type: "teaching", bg, fg, headLeft, headRight: areaStr, lines, h: 22 + lines.length * 17 + 6 };
         }
+
         if (t.category === "exam") {
+          const bg = t.customBg || cExamBg;
+          const fg = t.customFg || cExamFg;
+          if (hasCustomT3Text) {
+            const lines = wrapTextLines(tmpCtx, t.customT3Text, colW - 12);
+            return { type: "centerBox", bg, fg, lines, h: lines.length * 17 + 12 };
+          }
           const lines = [t.startTime || "09:30"];
           (t.examinees || []).forEach((ex) => {
             const sc = examShortMap[ex.classType] || ex.classType;
@@ -559,50 +591,46 @@ window.ReportCanvasExporter = (function () {
           });
           lines.push(t.examVenue || "弘光科技大學");
           lines.push(`陪考教練_${t.coachName || defaultCoach}`);
-          return {
-            type: "centerBox",
-            bg: t.customBg || cExamBg,
-            fg: t.customFg || cExamFg,
-            lines,
-            h: lines.length * 17 + 12
-          };
+          return { type: "centerBox", bg, fg, lines, h: lines.length * 17 + 12 };
         }
+
         if (t.category === "aerial") {
+          const bg = t.customBg || cAerialBg;
+          const fg = t.customFg || cAerialFg;
+          if (hasCustomT3Text) {
+            const lines = wrapTextLines(tmpCtx, t.customT3Text, colW - 12);
+            return { type: "centerBox", bg, fg, lines, h: lines.length * 18 + 14 };
+          }
           const lines = [
             `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`,
             ...wrapTextLines(tmpCtx, t.projectName || "", colW - 12)
-          ];
+          ].filter(Boolean);
           if (t.pilotMain || t.pilotSub) {
             lines.push(`主手:${t.pilotMain || "—"} | 副手:${t.pilotSub || "—"}`);
           }
-          return {
-            type: "centerBox",
-            bg: t.customBg || cAerialBg,
-            fg: t.customFg || cAerialFg,
-            lines,
-            h: lines.length * 18 + 16
-          };
+          return { type: "centerBox", bg, fg, lines, h: lines.length * 18 + 16 };
         }
+
+        const bg = t.customBg || "rgba(255,255,255,0.7)";
+        const fg = t.customFg || "#1e293b";
         const lines = [];
-        if (t.startTime) lines.push(`${t.startTime}${t.endTime ? "~" + t.endTime : "~"}`);
-        lines.push(...wrapTextLines(tmpCtx, t.title || "", colW - 14));
-        return {
-          type: "other",
-          bg: t.customBg || "rgba(255,255,255,0.65)",
-          fg: t.customBg ? (t.customFg || "#ffffff") : "#1e293b",
-          lines,
-          h: lines.length * 17 + 8
-        };
+        if (hasCustomT3Text) {
+          lines.push(...wrapTextLines(tmpCtx, t.customT3Text, colW - 14));
+        } else {
+          if (t.startTime) lines.push(`${t.startTime}${t.endTime ? "~" + t.endTime : "~"}`);
+          lines.push(...wrapTextLines(tmpCtx, t.title || "", colW - 14));
+        }
+        return { type: "other", bg, fg, lines, h: lines.length * 17 + 8 };
       });
 
-      if (extraText && extraText.trim()) {
-        const extraLines = wrapTextLines(tmpCtx, extraText.trim(), colW - 14);
+      if (ov && ov.extraCellText && ov.extraCellText.trim()) {
+        const extraLines = wrapTextLines(tmpCtx, ov.extraCellText.trim(), colW - 14);
         blocks.push({
-          type: "other",
-          bg: "rgba(255,255,255,0.8)",
+          type: "customLeft",
+          bg: ov.extraCellBg || "rgba(255,255,255,0.85)",
           fg: "#0f172a",
           lines: extraLines,
-          h: extraLines.length * 17 + 8
+          h: extraLines.length * 17 + 10
         });
       }
 
@@ -619,7 +647,7 @@ window.ReportCanvasExporter = (function () {
         const memoLines = (meta.leaveNotes || "").split("\n").filter(Boolean);
         const topH = Math.max(30, 10 + (meta.holidayName ? 16 : 0) + memoLines.length * 15);
         const dTasks = monthTasks.filter((t) => t.date === cell.dateStr);
-        const blocks = buildCellBlocks(dTasks, ov.extraCellText);
+        const blocks = buildCellBlocks(dTasks, ov);
         const needed = topH + blocks.reduce((acc, b) => acc + b.h + 5, 0) + 10;
         if (needed > maxH) maxH = needed;
         return blocks;
@@ -746,6 +774,13 @@ window.ReportCanvasExporter = (function () {
             const startOffset = b.lines.length <= 3 ? 16 : 14;
             b.lines.forEach((ln, li) => {
               ctx.fillText(ln, cx + colW / 2, ey + startOffset + li * 17);
+            });
+          } else if (b.type === "customLeft") {
+            ctx.fillStyle = b.fg;
+            ctx.textAlign = "left";
+            ctx.font = `700 12.5px ${FONT_FAMILY}`;
+            b.lines.forEach((ln, li) => {
+              ctx.fillText(ln, cx + 6, ey + 14 + li * 17);
             });
           } else {
             ctx.fillStyle = "#475569";

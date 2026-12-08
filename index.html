@@ -13,10 +13,10 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="format-detection" content="telephone=no" />
 
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="./manifest.json?v=1.3.0" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=1.3.0" />
 </head>
 <body>
   <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
@@ -41,8 +41,9 @@
           <img src="./icon-192.png" alt="派遣管制" />
         </div>
         <div>
-          <h1 class="brand-title">無人機派遣與休假管制</h1>
-          <p class="brand-subtitle">單次登錄自動產出：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆</p>
+          <h1 class="brand-title">無人機派遣與休假管制 <span class="version-pill">v1.3.0</span></h1>
+          <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆</p>
+          <div class="creator-tag-mobile" style="margin-top:1px;">© 由 宮驍衛 製作</div>
         </div>
       </div>
 
@@ -526,6 +527,7 @@
           </div>
           <button type="button" class="btn btn-sm btn-secondary" data-open-header-edit="t1">✏️ 修改表頭</button>
           <button type="button" class="btn btn-sm btn-secondary" data-open-color-modal="t1">🎨 自訂顏色</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="btnAddT1CustomRow">➕ 新增表1列</button>
           <button type="button" class="btn btn-sm btn-secondary" id="btnToggleExpenseBox">➕ 其他費用</button>
           <button type="button" class="btn btn-sm btn-primary" id="btnExportT1Png">📤 分享圖片/存相簿</button>
           <button type="button" class="btn btn-sm btn-success" id="btnExportT1Excel">📊 Excel</button>
@@ -826,9 +828,39 @@
             <table class="simple-table" id="studentsDirTable"></table>
           </div>
         </div>
+
+        <!-- 4. 系統版本與版權宣告資訊 -->
+        <div class="card" style="grid-column: 1 / -1; text-align:center; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
+          <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:4px;">
+            🛸 無人機工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.3.0</span>
+          </div>
+          <div style="font-size:0.9rem; font-weight:700; color:#334155; margin-bottom:10px;">
+            版權宣告：© 2026 由 <strong>宮驍衛</strong> 製作 ｜ All Rights Reserved. 版權所有
+          </div>
+          <button type="button" class="btn btn-sm btn-secondary" id="btnForceRefreshApp">
+            🔄 檢查更新 / 強制重新載入最新版本
+          </button>
+        </div>
       </div>
     </section>
   </main>
+
+  <!-- 全站底部版本與版權宣告頁尾 -->
+  <footer class="app-footer">
+    <div class="app-footer-inner">
+      <div>
+        <strong>無人機工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.3.0</strong>
+      </div>
+      <div>
+        © 2026 <span class="copyright-highlight">由 宮驍衛 製作</span> ｜ 版權所有 All Rights Reserved.
+      </div>
+      <div class="no-print" style="margin-top:4px;">
+        <button type="button" class="btn btn-sm btn-secondary" id="btnFooterForceUpdate" style="padding:3px 10px; font-size:0.75rem;">
+          🔄 強制載入最新版 (清除舊快取)
+        </button>
+      </div>
+    </div>
+  </footer>
 
   <!-- =======================================================================
        Modal 1：一鍵清除範例資料選擇視窗
@@ -919,7 +951,7 @@
   </div>
 
   <!-- =======================================================================
-       Modal 3：表1 ~ 表3 報表配色自訂視窗
+       Modal 3：表1 ~ 表3 報表配色自訂視窗 (即選即生效、自動儲存)
        ======================================================================= -->
   <div class="modal-backdrop" id="colorCustomModal">
     <div class="modal-card" style="max-width:680px;">
@@ -928,8 +960,16 @@
         <button type="button" class="btn btn-sm btn-secondary" id="btnCloseColorModal">✕</button>
       </div>
       <p style="font-size:0.83rem; color:var(--text-muted); margin-top:0;">
-        點擊色塊即可自由挑選喜愛的顏色，畫面、匯出圖片 (.png)、Excel 與列印皆會同步套用！
+        點選下方快速主題或任一色塊會<strong>立即變色並自動儲存</strong>，圖片 (.png)、Excel 與列印皆同步套用！
       </p>
+
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;">
+        <span style="font-size:0.8rem; font-weight:700; align-self:center; color:#475569;">一鍵套用主題：</span>
+        <button type="button" class="chip-btn" data-theme-preset="default">🎨 經典原版色</button>
+        <button type="button" class="chip-btn" data-theme-preset="pastel">🌸 柔和馬卡龍</button>
+        <button type="button" class="chip-btn" data-theme-preset="ocean">🌊 清爽海洋藍</button>
+        <button type="button" class="chip-btn" data-theme-preset="warm">☀️ 暖陽大地色</button>
+      </div>
 
       <div style="font-size:0.88rem; font-weight:800; margin:10px 0 6px;">🚗 表1（交通資料彙整表）</div>
       <div class="color-picker-grid">
@@ -955,104 +995,182 @@
 
       <div style="display:flex; justify-content:space-between; gap:8px; margin-top:18px;">
         <button type="button" class="btn btn-secondary btn-sm" id="btnResetDefaultColors">↺ 還原預設配色</button>
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="btn btn-secondary" id="btnCancelColorModal">關閉</button>
-          <button type="button" class="btn btn-primary" id="btnSaveColorModal">💾 儲存配色</button>
-        </div>
+        <button type="button" class="btn btn-primary" id="btnSaveColorModal">✅ 完成並套用</button>
       </div>
     </div>
   </div>
 
   <!-- =======================================================================
-       Modal 4：表1 / 表2 / 表3 單格或單列「內容與顏色」直接自訂視窗
+       Modal 4：表1 / 表2 / 表3 單格、單列與任務色塊「內容與顏色」直覺編輯視窗
+       (免勾選額外開關：點色票或選色器立即生效，並自動預填目前文字方便修改！)
        ======================================================================= -->
   <div class="modal-backdrop" id="cellCustomModal">
-    <div class="modal-card">
+    <div class="modal-card" style="max-width:580px;">
       <div class="card-header">
-        <h3 class="card-title" id="cellCustomModalTitle">✏️ 自訂格子內容與顏色</h3>
+        <h3 class="card-title" id="cellCustomModalTitle">✏️ 自訂內容與顏色</h3>
         <button type="button" class="btn btn-sm btn-secondary" id="btnCloseCellModal">✕</button>
       </div>
       <input type="hidden" id="cellCustomTable" value="" />
       <input type="hidden" id="cellCustomKey" value="" />
 
-      <!-- 表2 單格快速操作與自訂 -->
+      <!-- [A] 表2 單格文字與顏色編輯 -->
       <div id="cellEditT2Box" style="display:none;">
         <div style="display:flex; gap:8px; margin-bottom:12px;">
-          <button type="button" class="btn btn-secondary" id="btnT2QuickToggleLeave" style="flex:1;">🌿 切換休假日狀態</button>
-          <button type="button" class="btn btn-secondary" id="btnT2JumpAddTask" style="flex:1;">➕ 新增此日任務</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnT2QuickToggleLeave" style="flex:1;">🌿 切換休假日狀態</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnT2JumpAddTask" style="flex:1;">➕ 新增此日任務</button>
         </div>
         <div class="form-group">
-          <label for="inputT2CellText">自訂此格顯示文字（可按 Enter 換多行；留空則自動依任務彙整顯示）</label>
-          <textarea id="inputT2CellText" class="form-control" rows="3" placeholder="例如：&#10;新竹航拍&#10;南屯"></textarea>
+          <label for="inputT2CellText">✏️ 此格顯示文字（已預填目前文字，可直接修改或按 Enter 換多行）</label>
+          <textarea id="inputT2CellText" class="form-control" rows="3" placeholder="輸入此格想顯示的文字..."></textarea>
         </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="checkbox-inline" style="margin-bottom:6px;">
-              <input type="checkbox" id="chkT2CellBg" /> <span>自訂此格專屬底色</span>
-            </label>
-            <input type="color" id="inputT2CellBg" value="#c6dfb8" style="width:100%; height:38px; border:1px solid #cbd5e1; border-radius:6px;" />
+        <div class="form-group">
+          <label>🎨 此格專屬底色（點選圓點或自選色盤立即套用）</label>
+          <div class="color-current-bar">
+            <input type="color" id="inputT2CellBg" value="#c6dfb8" />
+            <span id="badgeT2BgState" style="font-size:0.81rem; font-weight:700; color:#475569; flex:1;">使用系統預設底色</span>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2Bg" style="padding:3px 8px;">預設色</button>
           </div>
-          <div class="form-group">
-            <label class="checkbox-inline" style="margin-bottom:6px;">
-              <input type="checkbox" id="chkT2CellFg" /> <span>自訂此格文字顏色</span>
-            </label>
-            <input type="color" id="inputT2CellFg" value="#111827" style="width:100%; height:38px; border:1px solid #cbd5e1; border-radius:6px;" />
+          <div class="swatch-palette" id="swatchesT2Bg"></div>
+        </div>
+        <div class="form-group">
+          <label>🖋️ 此格文字顏色</label>
+          <div class="color-current-bar">
+            <input type="color" id="inputT2CellFg" value="#111827" />
+            <span id="badgeT2FgState" style="font-size:0.81rem; font-weight:700; color:#475569; flex:1;">使用系統預設字色</span>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2Fg" style="padding:3px 8px;">預設字色</button>
           </div>
+          <div class="swatch-palette" id="swatchesT2Fg"></div>
         </div>
       </div>
 
-      <!-- 表3 單格快速操作與自訂 -->
+      <!-- [B] 表3 單格（整日格子）底色、備註與自由文字編輯 -->
       <div id="cellEditT3Box" style="display:none;">
         <div style="display:flex; gap:8px; margin-bottom:12px;">
-          <button type="button" class="btn btn-primary" id="btnT3JumpAddTask" style="flex:1;">➕ 新增此日派遣任務</button>
-          <button type="button" class="btn btn-secondary" id="btnT3QuickToggleLeave" style="flex:1;">🌿 切換此日休假</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnT3JumpAddTask" style="flex:1;">➕ 新增此日派遣任務</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnT3QuickToggleLeave" style="flex:1;">🌿 切換此日休假</button>
+        </div>
+        <div class="form-group">
+          <label>🎨 此日整格底色（點選圓點或自選色盤立即套用）</label>
+          <div class="color-current-bar">
+            <input type="color" id="inputT3CellBg" value="#f7d0b3" />
+            <span id="badgeT3BgState" style="font-size:0.81rem; font-weight:700; color:#475569; flex:1;">使用系統預設底色</span>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnClearT3Bg" style="padding:3px 8px;">預設色</button>
+          </div>
+          <div class="swatch-palette" id="swatchesT3Bg"></div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label for="inputT3Holiday">節日紅字標記</label>
+            <label for="inputT3Holiday">右上角節日紅字標記</label>
             <input type="text" id="inputT3Holiday" class="form-control" placeholder="如：雙十節" />
           </div>
           <div class="form-group">
-            <label class="checkbox-inline" style="margin-bottom:6px;">
-              <input type="checkbox" id="chkT3CellBg" /> <span>自訂此格專屬底色</span>
-            </label>
-            <input type="color" id="inputT3CellBg" value="#f7d0b3" style="width:100%; height:38px; border:1px solid #cbd5e1; border-radius:6px;" />
+            <label for="inputT3LeaveNotes">右上角休假/個人備註</label>
+            <input type="text" id="inputT3LeaveNotes" class="form-control" placeholder="如：9:00開戶" />
           </div>
         </div>
         <div class="form-group">
-          <label for="inputT3LeaveNotes">右上角休假/個人備註（可多行）</label>
-          <textarea id="inputT3LeaveNotes" class="form-control" rows="2" placeholder="如：9:00開戶"></textarea>
+          <label for="inputT3ExtraText">✏️ 在此格直接填入自訂內容色塊（可按 Enter 換多行）</label>
+          <textarea id="inputT3ExtraText" class="form-control" rows="3" placeholder="自由輸入想在此日期格顯示的任何內容..."></textarea>
         </div>
         <div class="form-group">
-          <label for="inputT3ExtraText">格子內額外自訂顯示內容（可多行，顯示於任務下方）</label>
-          <textarea id="inputT3ExtraText" class="form-control" rows="2" placeholder="自由輸入想在此格補充的任何文字..."></textarea>
+          <label>自訂內容色塊底色</label>
+          <div class="color-current-bar">
+            <input type="color" id="inputT3ExtraBg" value="#ffffff" />
+            <div class="swatch-palette" id="swatchesT3ExtraBg" style="margin-top:0;"></div>
+          </div>
         </div>
       </div>
 
-      <!-- 表1 單列或底部結算文字自訂 -->
+      <!-- [C] 表3 單一「任務色塊」直接改字與改色 (不跳離表3！) -->
+      <div id="cellEditT3TaskBox" style="display:none;">
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnT3TaskOpenFullForm" style="flex:1;">📝 開啟完整表單 (改時間/里程)</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btnT3TaskDelete">🗑️ 刪除此任務</button>
+        </div>
+        <div class="form-group">
+          <label for="inputT3TaskCustomText">✏️ 此色塊在表3顯示的文字（可直接自由修改、按 Enter 換行）</label>
+          <textarea id="inputT3TaskCustomText" class="form-control" rows="4"></textarea>
+        </div>
+        <div class="form-group">
+          <label>🎨 此色塊底色（點選色票或色盤立即變更）</label>
+          <div class="color-current-bar">
+            <input type="color" id="inputT3TaskBg" value="#d9edf7" />
+            <span id="badgeT3TaskBgState" style="font-size:0.81rem; font-weight:700; color:#475569; flex:1;">使用類別預設色</span>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnClearT3TaskBg" style="padding:3px 8px;">預設色</button>
+          </div>
+          <div class="swatch-palette" id="swatchesT3TaskBg"></div>
+        </div>
+        <div class="form-group">
+          <label>🖋️ 此色塊文字顏色</label>
+          <div class="color-current-bar">
+            <input type="color" id="inputT3TaskFg" value="#0f172a" />
+            <div class="swatch-palette" id="swatchesT3TaskFg" style="margin-top:0;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- [D] 表1 單列內容與底色編輯 (含手動新增表1列) -->
       <div id="cellEditT1Box" style="display:none;">
-        <div class="form-row">
+        <div class="form-row-3">
           <div class="form-group">
-            <label for="inputT1RowEtag">自訂此列 eTag 顯示（留空自動計算）</label>
+            <label for="inputT1RowDateLabel">日期欄文字</label>
+            <input type="text" id="inputT1RowDateLabel" class="form-control" placeholder="如：11/05 (四)" />
+          </div>
+          <div class="form-group">
+            <label for="inputT1RowEtag">eTag 欄內容</label>
             <input type="text" id="inputT1RowEtag" class="form-control" placeholder="如：25 或 —" />
           </div>
           <div class="form-group">
-            <label for="inputT1RowKm">自訂此列單日公里數（留空自動計算）</label>
+            <label for="inputT1RowKm">單日公里數內容</label>
             <input type="text" id="inputT1RowKm" class="form-control" placeholder="如：66 或 —" />
           </div>
         </div>
         <div class="form-group">
-          <label for="inputT1RowDesc">自訂此列「說明欄」完整內容（可多行；留空則自動產生路線）</label>
+          <label for="inputT1RowDesc">✏️ 說明欄完整內容（可按 Enter 換多行自由修改）</label>
           <textarea id="inputT1RowDesc" class="form-control" rows="3"></textarea>
         </div>
         <div class="form-group">
-          <label for="inputT1ExtraFooter">表1 底部額外補充備註文字（選填，顯示於總費用下方）</label>
-          <textarea id="inputT1ExtraFooter" class="form-control" rows="2" placeholder="可自由輸入本月表1底部的補充說明..."></textarea>
+          <label>🎨 此列說明欄專屬底色（選填，點選即套用）</label>
+          <div class="color-current-bar">
+            <input type="color" id="inputT1RowBg" value="#ffffff" />
+            <span id="badgeT1RowBgState" style="font-size:0.81rem; font-weight:700; color:#475569; flex:1;">預設白底</span>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnClearT1RowBg" style="padding:3px 8px;">恢復白底</button>
+          </div>
+          <div class="swatch-palette" id="swatchesT1RowBg"></div>
+        </div>
+        <div id="wrapDeleteT1CustomRow" style="display:none; margin-top:8px;">
+          <button type="button" class="btn btn-sm btn-danger" id="btnDeleteT1CustomRow" style="width:100%;">🗑️ 刪除此筆手動新增的表1列</button>
+        </div>
+      </div>
+
+      <!-- [E] 表1 底部結算文字與總額覆寫編輯 -->
+      <div id="cellEditT1FooterBox" style="display:none;">
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="inputT1SumEtagOverride">eTag總計覆寫</label>
+            <input type="text" id="inputT1SumEtagOverride" class="form-control" placeholder="留空自動加總" />
+          </div>
+          <div class="form-group">
+            <label for="inputT1SumKmOverride">總公里數覆寫</label>
+            <input type="text" id="inputT1SumKmOverride" class="form-control" placeholder="留空自動加總" />
+          </div>
+          <div class="form-group">
+            <label for="inputT1GrandOverride">申請總費用覆寫</label>
+            <input type="text" id="inputT1GrandOverride" class="form-control" placeholder="留空自動計算" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="inputT1FormulaOverride">自訂電車電費計算說明文字（留空則顯示系統公式）</label>
+          <textarea id="inputT1FormulaOverride" class="form-control" rows="2"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="inputT1ExtraFooter">表1 底部額外補充備註文字（可多行，顯示於總費用下方）</label>
+          <textarea id="inputT1ExtraFooter" class="form-control" rows="3" placeholder="可自由輸入本月表1底部的任何補充說明..."></textarea>
         </div>
       </div>
 
       <div style="display:flex; justify-content:space-between; gap:8px; margin-top:16px;">
-        <button type="button" class="btn btn-secondary btn-sm" id="btnResetCellOverride">↺ 恢復系統自動內容</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnResetCellOverride">↺ 恢復自動預設</button>
         <div style="display:flex; gap:8px;">
           <button type="button" class="btn btn-secondary" id="btnCancelCellModal">取消</button>
           <button type="button" class="btn btn-primary" id="btnSaveCellModal">💾 套用修改</button>
@@ -1099,8 +1217,8 @@
   <!-- 訊息提示 Toast -->
   <div class="toast-box" id="toastBox"></div>
 
-  <script src="./data.js"></script>
-  <script src="./canvas-export.js"></script>
-  <script src="./app.js"></script>
+  <script src="./data.js?v=1.3.0"></script>
+  <script src="./canvas-export.js?v=1.3.0"></script>
+  <script src="./app.js?v=1.3.0"></script>
 </body>
 </html>

@@ -683,6 +683,7 @@ function createSampleDatabase() {
     // t3Cells: { "2026-10-15": { customBg: "#...", extraCellText: "..." } }
     tableOverrides: {
       t1Rows: {},
+      t1CustomRows: [],
       t1Footers: {},
       t2Cells: {},
       t3Cells: {}
@@ -714,6 +715,7 @@ function normalizeLoadedDb(parsed) {
     otherExpenses: Array.isArray(parsed.otherExpenses) ? parsed.otherExpenses : [],
     tableOverrides: {
       t1Rows: ov.t1Rows || {},
+      t1CustomRows: Array.isArray(ov.t1CustomRows) ? ov.t1CustomRows : [],
       t1Footers: ov.t1Footers || {},
       t2Cells: ov.t2Cells || {},
       t3Cells: ov.t3Cells || {}

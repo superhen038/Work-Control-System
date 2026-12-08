@@ -1,9 +1,12 @@
 /* ==========================================================================
-   無人機工作派遣與休假管制系統 - 核心互動、多點路線、自訂配色與表內編輯 (app.js v3)
+   無人機工作派遣與休假管制系統 - 核心互動、自訂顏色與表內直接編輯引擎 (v1.3.0)
+   由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
+
+  const APP_VERSION = "1.3.0";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -11,13 +14,98 @@
   let activeTab = "workbench";
   let mobileWbView = "form";
   let reportZoomMode = "fit";
-  let trafficRouteMode = "roundtrip"; // 'roundtrip' | 'multistop'
-  let presetRouteMode = "roundtrip";  // 'roundtrip' | 'multistop'
+  let trafficRouteMode = "roundtrip";
+  let presetRouteMode = "roundtrip";
   let listFilter = "all";
   let searchKeyword = "";
   let copySourceTaskId = null;
 
+  // 單格/單列編輯視窗內部的即時顏色與預設文字狀態 (免打勾即選即生效)
+  let modalState = {
+    autoTextSnapshot: "",
+    activeBg: "",
+    activeFg: "",
+    extraBg: ""
+  };
+
   const WEEKDAY_NAMES = ["日", "一", "二", "三", "四", "五", "六"];
+
+  const BG_SWATCH_PALETTE = [
+    "#c6dfb8", // 休假草綠
+    "#f7d0b3", // 出勤橘粉
+    "#d9edf7", // 中彰淺藍
+    "#ffe699", // 麻糍埔暖黃
+    "#f4cccc", // 特殊粉紅
+    "#0070c0", // 航拍寶藍
+    "#7030a0", // 陪考深紫
+    "#bbf7d0", // 薄荷亮綠
+    "#bae6fd", // 天空淺藍
+    "#ddd6fe", // 薰衣草紫
+    "#fed7aa", // 暖橘色
+    "#ffffff"  // 純白底
+  ];
+
+  const FG_SWATCH_PALETTE = [
+    "#111827", // 深黑字
+    "#ffffff", // 純白字
+    "#2563eb", // 寶藍字
+    "#dc2626", // 醒目紅字
+    "#7e22ce", // 深紫字
+    "#047857", // 深綠字
+    "#b45309"  // 琥珀棕字
+  ];
+
+  const THEME_PRESETS = {
+    default: { ...DEFAULT_COLORS },
+    pastel: {
+      t1EtagBg: "#dbeafe",
+      t1KmBg: "#dcfce7",
+      t1TotalText: "#9a3412",
+      calLeaveBg: "#d9f99d",
+      calWorkBg: "#ffedd5",
+      calAerialBg: "#0284c7",
+      calAerialText: "#ffffff",
+      calExamBg: "#9333ea",
+      calExamText: "#ffffff",
+      t2BlueText: "#1d4ed8",
+      t2NormalText: "#1e293b",
+      t3TeachBlueBg: "#e0f2fe",
+      t3TeachYellowBg: "#fef08a",
+      t3TeachPinkBg: "#fce7f3"
+    },
+    ocean: {
+      t1EtagBg: "#bae6fd",
+      t1KmBg: "#a7f3d0",
+      t1TotalText: "#0f766e",
+      calLeaveBg: "#ccfbf1",
+      calWorkBg: "#e0f2fe",
+      calAerialBg: "#0369a1",
+      calAerialText: "#ffffff",
+      calExamBg: "#4338ca",
+      calExamText: "#ffffff",
+      t2BlueText: "#0369a1",
+      t2NormalText: "#0f172a",
+      t3TeachBlueBg: "#bae6fd",
+      t3TeachYellowBg: "#fde68a",
+      t3TeachPinkBg: "#ddd6fe"
+    },
+    warm: {
+      t1EtagBg: "#fed7aa",
+      t1KmBg: "#d9f99d",
+      t1TotalText: "#b45309",
+      calLeaveBg: "#d9e8c4",
+      calWorkBg: "#fde6c4",
+      calAerialBg: "#1d4ed8",
+      calAerialText: "#ffffff",
+      calExamBg: "#7e22ce",
+      calExamText: "#ffffff",
+      t2BlueText: "#1e40af",
+      t2NormalText: "#292524",
+      t3TeachBlueBg: "#dbeafe",
+      t3TeachYellowBg: "#fef3c7",
+      t3TeachPinkBg: "#ffe4e6"
+    }
+  };
 
   function $(id) {
     return document.getElementById(id);
@@ -86,12 +174,23 @@
   }
 
   function formatDateSlashWithWeekday(dateStr) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || "";
     const [y, m, d] = dateStr.split("-").map(Number);
     const dt = new Date(y, m - 1, d);
     const wd = WEEKDAY_NAMES[dt.getDay()];
     const mm = String(m).padStart(2, "0");
     const dd = String(d).padStart(2, "0");
     return `${mm}/${dd} (${wd})`;
+  }
+
+  // 依底色深淺自動判斷預設對比文字色 (#ffffff 或 #111827)
+  function getContrastTextColor(hex) {
+    if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return "#111827";
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const yiq = (r * 299 + g * 587 + b * 114) / 1000;
+    return yiq >= 150 ? "#111827" : "#ffffff";
   }
 
   function showToast(msg) {
@@ -129,6 +228,25 @@
     root.setProperty("--cal-pink-bg", c.t3TeachPinkBg);
   }
 
+  // ================= 強制清除舊快取並重新載入最新版 =================
+  async function forceUpdateAndReload() {
+    showToast("🔄 正在清除舊版快取並載入最新版本...");
+    try {
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch (err) {
+      console.warn("清除快取略過：", err);
+    }
+    const baseUrl = location.href.split("?")[0].split("#")[0];
+    location.replace(`${baseUrl}?v=${APP_VERSION}_${Date.now()}`);
+  }
+
   // ================= 初始化 =================
   function init() {
     applyThemeColors();
@@ -146,8 +264,10 @@
     bindCopyModalEvents();
     bindImagePreviewModal();
 
-    // 若資料庫目前已無範例任務，預設跳至今日所在月份
-    if (db.tasks.length === 0) {
+    $("btnForceRefreshApp").addEventListener("click", forceUpdateAndReload);
+    $("btnFooterForceUpdate").addEventListener("click", forceUpdateAndReload);
+
+    if (db.tasks.length === 0 && (!db.tableOverrides || (db.tableOverrides.t1CustomRows || []).length === 0)) {
       const now = new Date();
       currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
     }
@@ -163,9 +283,14 @@
 
   function registerServiceWorker() {
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
-      navigator.serviceWorker.register("./sw.js").catch((err) => {
-        console.warn("Service Worker 註冊略過：", err);
-      });
+      navigator.serviceWorker
+        .register(`./sw.js?v=${APP_VERSION}`, { updateViaCache: "none" })
+        .then((reg) => {
+          if (reg && reg.update) reg.update();
+        })
+        .catch((err) => {
+          console.warn("Service Worker 註冊略過：", err);
+        });
     }
   }
 
@@ -327,7 +452,7 @@
       db.dayMeta = {};
       db.otherExpenses = [];
       db.students = [];
-      db.tableOverrides = { t1Rows: {}, t1Footers: {}, t2Cells: {}, t3Cells: {} };
+      db.tableOverrides = { t1Rows: {}, t1CustomRows: [], t1Footers: {}, t2Cells: {}, t3Cells: {} };
       saveDatabase(db);
       close();
       clearAllFormInputsCleanly(false);
@@ -342,7 +467,7 @@
       db.otherExpenses = [];
       db.students = [];
       db.routes = [];
-      db.tableOverrides = { t1Rows: {}, t1Footers: {}, t2Cells: {}, t3Cells: {} };
+      db.tableOverrides = { t1Rows: {}, t1CustomRows: [], t1Footers: {}, t2Cells: {}, t3Cells: {} };
       saveDatabase(db);
       close();
       clearAllFormInputsCleanly(false);
@@ -386,7 +511,6 @@
     }
   }
 
-  // 查詢兩點間已知單程公里數 (方便串接 A→B→C→A 時自動帶出已知段里程)
   function lookupKnownLegKm(fromPlace, toPlace) {
     const f = (fromPlace || "").trim();
     const t = (toPlace || "").trim();
@@ -433,7 +557,6 @@
     const kmInput = row.querySelector(".leg-km");
     const ncInput = row.querySelector(".leg-nc");
 
-    // 當修改此段的「迄點 To」時，自動同步下一段的「起點 From」，並嘗試帶入已知里程
     const tryAutoFillAndSyncNext = () => {
       const nextRow = row.nextElementSibling;
       if (nextRow && nextRow.classList.contains("multistop-leg-row")) {
@@ -521,7 +644,6 @@
     const rows = Array.from(container.querySelectorAll(".multistop-leg-row"));
     const defaultOrig = db.settings.defaultOrigin || "鹿港";
 
-    // 若最後一段的 to 還是空的，直接填入最後一段的 to！
     if (rows.length > 0) {
       const lastRow = rows[rows.length - 1];
       const lastFrom = lastRow.querySelector(".leg-from");
@@ -587,7 +709,6 @@
     $("sameDayTrafficHint").style.display = "none";
   }
 
-  // 儲存後或點「清空欄位」時：徹底清空上一筆所有輸入資料！
   function clearAllFormInputsCleanly(keepDate = true) {
     const prevDate = $("inputDate").value;
     $("editTaskId").value = "";
@@ -601,13 +722,11 @@
     $("inputStartTime").value = "";
     $("inputEndTime").value = "";
 
-    // 1. 航拍欄位清空
     $("aerialProjectName").value = "";
     $("aerialPilotMain").value = "";
     $("aerialPilotSub").value = "";
     $("aerialShortLoc").value = "";
 
-    // 2. 教學欄位清空
     $("teachingAreaInput").value = "";
     $("teachingTable2Region").value = "";
     $("teachingCardColor").value = "blue";
@@ -615,27 +734,22 @@
     addTeachingStudentRow({ name: "", classType: "1V1班", detail: "" });
     $("teachingExtraNote").value = "";
 
-    // 3. 陪考欄位清空
     $("examVenue").value = db.settings.defaultExamVenue || "弘光科技大學";
     $("examCoach").value = db.settings.defaultCoach || "C. Chen_";
     $("examStudentsContainer").innerHTML = "";
     addExamineeRow({ name: "", classType: "1V1班", examDetail: "" });
 
-    // 4. 其他欄位清空
     $("otherTitle").value = "";
     $("otherCustomFieldsContainer").innerHTML = "";
     $("otherNotes").value = "";
     $("chkOtherShowT2").checked = false;
     $("otherT2Label").value = "";
 
-    // 5. 自訂色塊重設
     $("chkUseCustomTaskColor").checked = false;
     $("customTaskColorWrap").style.display = "none";
 
-    // 6. 交通欄位徹底清空
     clearTrafficInputsCleanly();
 
-    // 更新顯示對應類別區塊 (不塞入上一筆殘留地點)
     syncCategorySectionVisibility(currentCategory);
     if (currentCategory === "leave") {
       loadLeaveMetaForDate($("inputDate").value);
@@ -666,7 +780,6 @@
   function setCategory(cat) {
     syncCategorySectionVisibility(cat);
 
-    // 若非編輯既有任務，切換類別時清空上一類別殘留的交通目的地，避免誤帶入
     if (!$("editTaskId").value) {
       clearTrafficInputsCleanly();
       if (cat === "exam") {
@@ -706,7 +819,6 @@
   }
 
   function renderRouteAndAreaQuickChips() {
-    // 1. 交通區塊常用路線快選
     const wrap = $("routeQuickChips");
     if (wrap) {
       let html = "";
@@ -724,7 +836,6 @@
       });
     }
 
-    // 2. 教學區塊場地快選
     const teachWrap = $("teachAreaQuickChips");
     if (teachWrap) {
       const singleRoutes = db.routes.filter((r) => r.routeMode !== "multistop");
@@ -746,7 +857,6 @@
       });
     }
 
-    // 3. 多點路線快速串接下一站按鈕 + 地點 Datalist
     const multiWrap = $("multistopAppendChips");
     const placeDl = $("placeDatalist");
     const placeSet = new Set([db.settings.defaultOrigin || "鹿港"]);
@@ -1036,16 +1146,14 @@
   }
 
   function bindFormEvents() {
-    // 阻擋單行 input 按 Enter 自動送出，改為跳至下一個輸入欄位；Textarea 按 Enter 則正常換下一行！
     $("dispatchForm").addEventListener("submit", (e) => e.preventDefault());
     $("dispatchForm").addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.isComposing) {
         const tag = (e.target.tagName || "").toUpperCase();
         if (tag === "TEXTAREA" || e.target.type === "button") {
-          return; // Textarea 正常換行！
+          return;
         }
         e.preventDefault();
-        // 跳至表單內下一個可見且未停用的欄位
         const focusables = Array.from(
           $("dispatchForm").querySelectorAll("input:not([type='hidden']):not([type='checkbox']):not(:disabled), select:not(:disabled), textarea:not(:disabled)")
         ).filter((el) => el.offsetParent !== null);
@@ -1056,7 +1164,6 @@
       }
     });
 
-    // 明確點擊「確定新增登錄 / 儲存修改」按鈕才儲存！
     $("btnSubmitForm").addEventListener("click", handleSaveDispatchForm);
 
     document.querySelectorAll(".cat-btn").forEach((btn) => {
@@ -1077,7 +1184,6 @@
     $("btnAddExaminee").addEventListener("click", () => addExamineeRow());
     $("btnAddCustomField").addEventListener("click", () => addOtherCustomFieldRow());
 
-    // 交通路線模式與「不計」切換
     $("chkHasTraffic").addEventListener("change", toggleTrafficBody);
     $("trafficDest").addEventListener("change", checkSameDayTrafficHint);
 
@@ -1115,7 +1221,6 @@
     $("trafficKmBack").addEventListener("input", recalcTotalKm);
     $("trafficDriveMin").addEventListener("input", updateDriveTimeHuman);
 
-    // 單筆任務自訂底色
     $("chkUseCustomTaskColor").addEventListener("change", (e) => {
       $("customTaskColorWrap").style.display = e.target.checked ? "inline-flex" : "none";
     });
@@ -1144,6 +1249,10 @@
       box.style.display = box.style.display === "none" ? "block" : "none";
     });
     $("btnAddOtherExpense").addEventListener("click", handleAddOtherExpense);
+
+    $("btnAddT1CustomRow").addEventListener("click", () => {
+      openCellCustomModal("t1_new_row", "");
+    });
   }
 
   function handleBatchApplyLeaves() {
@@ -1213,6 +1322,7 @@
     }
 
     const editingId = $("editTaskId").value;
+    const prevExisting = editingId ? db.tasks.find((x) => x.id === editingId) : null;
     const hasTraffic = $("chkHasTraffic").checked;
     const timeNotCounted = $("chkTrafficTimeNotCounted").checked;
 
@@ -1264,7 +1374,8 @@
       hideBracketKm: routeData.kmNotCounted ? true : $("chkHideBracketKm").checked,
       trafficNote: $("trafficNote").value.trim(),
       customBg: $("chkUseCustomTaskColor").checked ? $("inputCustomTaskBg").value : "",
-      customFg: $("chkUseCustomTaskColor").checked ? $("inputCustomTaskFg").value : ""
+      customFg: $("chkUseCustomTaskColor").checked ? $("inputCustomTaskFg").value : "",
+      customT3Text: prevExisting && prevExisting.customT3Text ? prevExisting.customT3Text : ""
     };
 
     if (currentCategory === "aerial") {
@@ -1377,8 +1488,6 @@
 
     saveDatabase(db);
     const targetMonth = dateVal.slice(0, 7);
-
-    // 儲存登錄後，徹底清空上一筆所有輸入欄位！
     clearAllFormInputsCleanly(true);
 
     if (targetMonth !== currentMonth) {
@@ -1598,105 +1707,357 @@
     });
   }
 
-  // ================= 報表顏色自訂 Modal =================
+  // ================= 報表顏色自訂 Modal (即時套用並自動存檔) =================
   function bindColorCustomModal() {
     const modal = $("colorCustomModal");
-    const close = () => {
-      applyThemeColors();
-      modal.classList.remove("open");
-    };
-
-    const open = () => {
+    const syncPickersFromDb = () => {
       const colors = { ...DEFAULT_COLORS, ...(db.settings.colors || {}) };
       modal.querySelectorAll("[data-color-key]").forEach((inp) => {
         const k = inp.dataset.colorKey;
         inp.value = colors[k] || DEFAULT_COLORS[k];
       });
+    };
+
+    const open = () => {
+      syncPickersFromDb();
       modal.classList.add("open");
+    };
+
+    const closeAndCommit = () => {
+      saveDatabase(db);
+      applyThemeColors();
+      renderAll();
+      modal.classList.remove("open");
     };
 
     document.querySelectorAll("[data-open-color-modal]").forEach((btn) => {
       btn.addEventListener("click", open);
     });
 
-    // 即時預覽顏色變化
-    modal.querySelectorAll("[data-color-key]").forEach((inp) => {
-      inp.addEventListener("input", () => {
-        if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
-        db.settings.colors[inp.dataset.colorKey] = inp.value;
+    // 一鍵套用主題配色
+    modal.querySelectorAll("[data-theme-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const preset = THEME_PRESETS[btn.dataset.themePreset] || DEFAULT_COLORS;
+        db.settings.colors = { ...preset };
+        syncPickersFromDb();
+        saveDatabase(db);
         applyThemeColors();
+        renderAll();
+        showToast("🎨 已立即套用主題配色！");
       });
     });
 
-    $("btnCloseColorModal").addEventListener("click", close);
-    $("btnCancelColorModal").addEventListener("click", close);
+    // 同時監聽 input 與 change，即選即存、即時重繪三張報表！
+    const handlePickerUpdate = (inp) => {
+      if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
+      db.settings.colors[inp.dataset.colorKey] = inp.value;
+      saveDatabase(db);
+      applyThemeColors();
+      renderTable1();
+      renderTable2();
+      renderTable3();
+    };
+
+    modal.querySelectorAll("[data-color-key]").forEach((inp) => {
+      inp.addEventListener("input", () => handlePickerUpdate(inp));
+      inp.addEventListener("change", () => handlePickerUpdate(inp));
+    });
+
+    $("btnCloseColorModal").addEventListener("click", closeAndCommit);
+    $("btnSaveColorModal").addEventListener("click", () => {
+      closeAndCommit();
+      showToast("🎨 已儲存自訂報表配色！");
+    });
 
     $("btnResetDefaultColors").addEventListener("click", () => {
       db.settings.colors = { ...DEFAULT_COLORS };
-      modal.querySelectorAll("[data-color-key]").forEach((inp) => {
-        inp.value = DEFAULT_COLORS[inp.dataset.colorKey];
-      });
+      syncPickersFromDb();
       saveDatabase(db);
       applyThemeColors();
       renderAll();
       showToast("↺ 已還原預設報表顏色！");
     });
+  }
 
-    $("btnSaveColorModal").addEventListener("click", () => {
-      if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
-      modal.querySelectorAll("[data-color-key]").forEach((inp) => {
-        db.settings.colors[inp.dataset.colorKey] = inp.value;
+  // ================= 免打勾色票盤渲染小工具 =================
+  function renderSwatchDots(containerId, palette, selectedHex, onSelect) {
+    const box = $(containerId);
+    if (!box) return;
+    const normSel = (selectedHex || "").toLowerCase();
+    box.innerHTML = palette
+      .map((hex) => {
+        const isSel = normSel === hex.toLowerCase();
+        return `<button type="button" class="swatch-dot ${isSel ? "selected" : ""}" style="background:${hex};" data-hex="${hex}" title="${hex}"></button>`;
+      })
+      .join("");
+    box.querySelectorAll(".swatch-dot").forEach((dot) => {
+      dot.addEventListener("click", () => {
+        onSelect(dot.dataset.hex);
       });
-      saveDatabase(db);
-      applyThemeColors();
-      renderAll();
-      modal.classList.remove("open");
-      showToast("🎨 已儲存自訂報表顏色！");
     });
   }
 
-  // ================= 表1~表3 單格/單列文字與底色直接自訂 Modal =================
-  function openCellCustomModal(tableKey, itemKey) {
-    $("cellCustomTable").value = tableKey;
+  // 取得表2單日預設自動產生的純文字行 (供點開編輯視窗時預填！)
+  function getAutoTextLinesForT2(info) {
+    const lines = [];
+    if (info.examList.length > 0) lines.push("陪考");
+    if (info.aerialList.length > 0) {
+      const t0 = info.aerialList[0];
+      const firstLine = (t0.projectName || "").split("\n")[0];
+      lines.push(t0.shortLocation || firstLine.slice(0, 2) || "航拍");
+    }
+    info.regions.forEach((r) => lines.push(r.label));
+    return lines;
+  }
+
+  // 取得表3單筆任務色塊預設自動顯示的多行文字 (供點開色塊編輯時預填！)
+  function getAutoTextForT3Task(t) {
+    if (t.category === "teaching") {
+      const areaTag = t.teachingArea === "中彰" ? `🛩️${t.teachingArea}` : t.teachingArea;
+      const timeRange = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
+      const stLines = (t.studentsList || []).map((s) => `${s.name} ${s.detail || ""}`.trim());
+      return [`${timeRange} ${areaTag}`.trim(), ...stLines].join("\n");
+    }
+    if (t.category === "exam") {
+      const exLines = (t.examinees || []).map((ex) => {
+        const shortCls = EXAM_CLASS_SHORT[ex.classType] || ex.classType;
+        return `(${shortCls})${ex.name} ${ex.examDetail || ""}`.trim();
+      });
+      return [
+        t.startTime || "09:30",
+        ...exLines,
+        t.examVenue || "弘光科技大學",
+        `陪考教練_${t.coachName || db.settings.defaultCoach || "C. Chen_"}`
+      ].join("\n");
+    }
+    if (t.category === "aerial") {
+      const timeRange = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
+      const arr = [];
+      if (timeRange) arr.push(timeRange);
+      if (t.projectName) arr.push(t.projectName);
+      if (t.pilotMain || t.pilotSub) arr.push(`主手:${t.pilotMain || "—"} | 副手:${t.pilotSub || "—"}`);
+      return arr.join("\n");
+    }
+    const timeRange = t.startTime ? `${t.startTime}${t.endTime ? "~" + t.endTime : "~"}` : "";
+    return [timeRange, t.title || ""].filter(Boolean).join("\n");
+  }
+
+  // 取得表1單趟行程預設純文字說明 (供點開表1單列編輯時預填！)
+  function getAutoTextForT1Trips(trips) {
+    return (trips || [])
+      .map((t) => {
+        if (t.routeMode === "multistop" && Array.isArray(t.stops) && t.stops.length > 0) {
+          const chain = [t.stops[0].from || t.origin || "起點", ...t.stops.map((s) => s.to || "下一站")].join("——");
+          const brs = t.stops
+            .map((leg) => (t.hideBracketKm || leg.kmNotCounted || t.kmNotCounted ? "(...)" : `(${formatNum(leg.km)})`))
+            .join(" —— ");
+          return `${chain}\n${brs}${t.trafficNote ? "   " + t.trafficNote : ""}`;
+        }
+        const leftBr = t.hideBracketKm || t.kmNotCounted ? "(...)" : `(${formatNum(t.kmOut)})`;
+        const rightBr = t.hideBracketKm || t.kmNotCounted ? "(...)" : `(${formatNum(t.kmBack)})`;
+        const mid = t.trafficNote ? `   ${t.trafficNote}   ` : "          ";
+        return `${t.origin}——${t.destination}——${t.origin}\n${leftBr}${mid}${rightBr}`;
+      })
+      .join("\n");
+  }
+
+  // ================= 表1~表3 內容與顏色直覺編輯 Modal =================
+  function openCellCustomModal(modeKey, itemKey) {
+    $("cellCustomTable").value = modeKey;
     $("cellCustomKey").value = itemKey;
 
-    $("cellEditT1Box").style.display = tableKey === "t1" ? "block" : "none";
-    $("cellEditT2Box").style.display = tableKey === "t2" ? "block" : "none";
-    $("cellEditT3Box").style.display = tableKey === "t3" ? "block" : "none";
+    $("cellEditT1Box").style.display = (modeKey === "t1_row" || modeKey === "t1_new_row") ? "block" : "none";
+    $("cellEditT1FooterBox").style.display = modeKey === "t1_footer" ? "block" : "none";
+    $("cellEditT2Box").style.display = modeKey === "t2" ? "block" : "none";
+    $("cellEditT3Box").style.display = modeKey === "t3_cell" ? "block" : "none";
+    $("cellEditT3TaskBox").style.display = modeKey === "t3_task" ? "block" : "none";
 
     if (!db.tableOverrides) {
-      db.tableOverrides = { t1Rows: {}, t1Footers: {}, t2Cells: {}, t3Cells: {} };
+      db.tableOverrides = { t1Rows: {}, t1CustomRows: [], t1Footers: {}, t2Cells: {}, t3Cells: {} };
+    }
+    if (!Array.isArray(db.tableOverrides.t1CustomRows)) {
+      db.tableOverrides.t1CustomRows = [];
     }
 
-    if (tableKey === "t2") {
+    modalState = { autoTextSnapshot: "", activeBg: "", activeFg: "", extraBg: "#ffffff" };
+
+    // [A] 表2 單格編輯
+    if (modeKey === "t2") {
       const meta = db.dayMeta[itemKey] || {};
       const ov = db.tableOverrides.t2Cells[itemKey] || {};
-      $("cellCustomModalTitle").textContent = `📅 表2：${itemKey} 單格內容與顏色`;
-      $("btnT2QuickToggleLeave").textContent = meta.isLeave ? "🌿 取消此日休假 (目前為休假)" : "🌿 設為休假日";
-      $("inputT2CellText").value = ov.customText || "";
-      $("chkT2CellBg").checked = Boolean(ov.customBg);
-      $("inputT2CellBg").value = ov.customBg || db.settings.colors.calLeaveBg || "#c6dfb8";
-      $("chkT2CellFg").checked = Boolean(ov.customFg);
-      $("inputT2CellFg").value = ov.customFg || "#111827";
-    } else if (tableKey === "t3") {
+      const dayTasks = getMonthTasks(currentMonth).filter((t) => t.date === itemKey);
+      const autoLines = getAutoTextLinesForT2(getTable2DayItems(dayTasks));
+      const autoText = autoLines.join("\n");
+
+      modalState.autoTextSnapshot = autoText;
+      modalState.activeBg = ov.customBg || "";
+      modalState.activeFg = ov.customFg || "";
+
+      $("cellCustomModalTitle").textContent = `📅 表2：${itemKey} 內容與顏色自訂`;
+      $("btnT2QuickToggleLeave").textContent = meta.isLeave ? "🌿 取消休假 (目前為休假)" : "🌿 設為休假日";
+      $("inputT2CellText").value = ov.hasCustomText ? (ov.customText || "") : (ov.customText || autoText);
+
+      const syncT2ColorUi = () => {
+        $("inputT2CellBg").value = modalState.activeBg || db.settings.colors.calLeaveBg || "#c6dfb8";
+        $("badgeT2BgState").textContent = modalState.activeBg ? `已選底色 ${modalState.activeBg}` : "使用系統預設底色";
+        $("badgeT2BgState").style.color = modalState.activeBg ? "#0f62fe" : "#475569";
+        renderSwatchDots("swatchesT2Bg", BG_SWATCH_PALETTE, modalState.activeBg, (hex) => {
+          modalState.activeBg = hex;
+          if (!modalState.activeFg) modalState.activeFg = getContrastTextColor(hex);
+          syncT2ColorUi();
+        });
+
+        $("inputT2CellFg").value = modalState.activeFg || "#111827";
+        $("badgeT2FgState").textContent = modalState.activeFg ? `已選字色 ${modalState.activeFg}` : "使用系統預設字色";
+        $("badgeT2FgState").style.color = modalState.activeFg ? "#0f62fe" : "#475569";
+        renderSwatchDots("swatchesT2Fg", FG_SWATCH_PALETTE, modalState.activeFg, (hex) => {
+          modalState.activeFg = hex;
+          syncT2ColorUi();
+        });
+      };
+      syncT2ColorUi();
+      $("inputT2CellBg").oninput = (e) => { modalState.activeBg = e.target.value; syncT2ColorUi(); };
+      $("inputT2CellFg").oninput = (e) => { modalState.activeFg = e.target.value; syncT2ColorUi(); };
+      $("btnClearT2Bg").onclick = () => { modalState.activeBg = ""; syncT2ColorUi(); };
+      $("btnClearT2Fg").onclick = () => { modalState.activeFg = ""; syncT2ColorUi(); };
+    }
+
+    // [B] 表3 整日格子編輯
+    else if (modeKey === "t3_cell") {
       const meta = db.dayMeta[itemKey] || {};
       const ov = db.tableOverrides.t3Cells[itemKey] || {};
-      $("cellCustomModalTitle").textContent = `🗓️ 表3：${itemKey} 單格備註、底色與操作`;
+      modalState.activeBg = ov.customBg || "";
+      modalState.extraBg = ov.extraCellBg || "#ffffff";
+
+      $("cellCustomModalTitle").textContent = `🗓️ 表3：${itemKey} 單格底色與內容自訂`;
       $("btnT3QuickToggleLeave").textContent = meta.isLeave ? "🌿 取消休假 (目前休假)" : "🌿 設為休假日";
       $("inputT3Holiday").value = meta.holidayName || "";
       $("inputT3LeaveNotes").value = meta.leaveNotes || "";
-      $("chkT3CellBg").checked = Boolean(ov.customBg);
-      $("inputT3CellBg").value = ov.customBg || db.settings.colors.calWorkBg || "#f7d0b3";
       $("inputT3ExtraText").value = ov.extraCellText || "";
-    } else if (tableKey === "t1") {
-      const ov = db.tableOverrides.t1Rows[itemKey] || {};
-      const fOv = db.tableOverrides.t1Footers[currentMonth] || {};
-      $("cellCustomModalTitle").textContent = itemKey
-        ? `🚗 表1：${itemKey} 單列內容自訂`
-        : `🚗 表1：底部補充文字自訂`;
-      $("inputT1RowEtag").value = ov.etagText || "";
-      $("inputT1RowKm").value = ov.kmText || "";
-      $("inputT1RowDesc").value = ov.descText || "";
+
+      const syncT3CellUi = () => {
+        $("inputT3CellBg").value = modalState.activeBg || db.settings.colors.calWorkBg || "#f7d0b3";
+        $("badgeT3BgState").textContent = modalState.activeBg ? `已選底色 ${modalState.activeBg}` : "使用系統預設底色";
+        $("badgeT3BgState").style.color = modalState.activeBg ? "#0f62fe" : "#475569";
+        renderSwatchDots("swatchesT3Bg", BG_SWATCH_PALETTE, modalState.activeBg, (hex) => {
+          modalState.activeBg = hex;
+          syncT3CellUi();
+        });
+
+        $("inputT3ExtraBg").value = modalState.extraBg || "#ffffff";
+        renderSwatchDots("swatchesT3ExtraBg", BG_SWATCH_PALETTE.slice(0, 8), modalState.extraBg, (hex) => {
+          modalState.extraBg = hex;
+          syncT3CellUi();
+        });
+      };
+      syncT3CellUi();
+      $("inputT3CellBg").oninput = (e) => { modalState.activeBg = e.target.value; syncT3CellUi(); };
+      $("inputT3ExtraBg").oninput = (e) => { modalState.extraBg = e.target.value; syncT3CellUi(); };
+      $("btnClearT3Bg").onclick = () => { modalState.activeBg = ""; syncT3CellUi(); };
+    }
+
+    // [C] 表3 單一任務色塊原地改字與改色
+    else if (modeKey === "t3_task") {
+      const t = db.tasks.find((x) => x.id === itemKey);
+      if (!t) return;
+      const autoText = getAutoTextForT3Task(t);
+      modalState.autoTextSnapshot = autoText;
+      modalState.activeBg = t.customBg || "";
+      modalState.activeFg = t.customFg || "";
+
+      $("cellCustomModalTitle").textContent = `🎨 表3 色塊內容與顏色：${t.date}`;
+      $("inputT3TaskCustomText").value = (t.customT3Text !== undefined && t.customT3Text !== "") ? t.customT3Text : autoText;
+
+      const syncT3TaskUi = () => {
+        $("inputT3TaskBg").value = modalState.activeBg || "#d9edf7";
+        $("badgeT3TaskBgState").textContent = modalState.activeBg ? `已選色塊底色 ${modalState.activeBg}` : "使用類別預設色";
+        $("badgeT3TaskBgState").style.color = modalState.activeBg ? "#0f62fe" : "#475569";
+        renderSwatchDots("swatchesT3TaskBg", BG_SWATCH_PALETTE, modalState.activeBg, (hex) => {
+          modalState.activeBg = hex;
+          modalState.activeFg = getContrastTextColor(hex);
+          syncT3TaskUi();
+        });
+
+        $("inputT3TaskFg").value = modalState.activeFg || "#0f172a";
+        renderSwatchDots("swatchesT3TaskFg", FG_SWATCH_PALETTE, modalState.activeFg, (hex) => {
+          modalState.activeFg = hex;
+          syncT3TaskUi();
+        });
+      };
+      syncT3TaskUi();
+      $("inputT3TaskBg").oninput = (e) => {
+        modalState.activeBg = e.target.value;
+        modalState.activeFg = getContrastTextColor(e.target.value);
+        syncT3TaskUi();
+      };
+      $("inputT3TaskFg").oninput = (e) => { modalState.activeFg = e.target.value; syncT3TaskUi(); };
+      $("btnClearT3TaskBg").onclick = () => { modalState.activeBg = ""; modalState.activeFg = ""; syncT3TaskUi(); };
+
+      $("btnT3TaskOpenFullForm").onclick = () => {
+        $("cellCustomModal").classList.remove("open");
+        startEditTask(t.id);
+      };
+      $("btnT3TaskDelete").onclick = () => {
+        $("cellCustomModal").classList.remove("open");
+        deleteTask(t.id);
+      };
+    }
+
+    // [D] 表1 單列編輯 或 手動新增列
+    else if (modeKey === "t1_row" || modeKey === "t1_new_row") {
+      if (modeKey === "t1_new_row") {
+        $("cellCustomModalTitle").textContent = `➕ 手動新增 表1 交通資料列`;
+        $("inputT1RowDateLabel").value = formatDateSlashWithWeekday(`${currentMonth}-01`);
+        $("inputT1RowEtag").value = "—";
+        $("inputT1RowKm").value = "60";
+        $("inputT1RowDesc").value = `${db.settings.defaultOrigin || "鹿港"}——目的地——${db.settings.defaultOrigin || "鹿港"}\n(30)          (30)`;
+        modalState.activeBg = "";
+        $("wrapDeleteT1CustomRow").style.display = "none";
+      } else {
+        const { rowsData } = buildTable1RowsAndSummary(currentMonth);
+        const targetRow = rowsData.find((r) => r.rowKey === itemKey);
+        $("cellCustomModalTitle").textContent = `🚗 表1 單列內容與顏色自訂`;
+        $("inputT1RowDateLabel").value = targetRow ? targetRow.dateLabel : formatDateSlashWithWeekday(itemKey);
+        $("inputT1RowEtag").value = targetRow ? targetRow.etagDisplay : "—";
+        $("inputT1RowKm").value = targetRow ? targetRow.kmDisplay : "—";
+        const autoDesc = targetRow && !targetRow.isCustomRow ? getAutoTextForT1Trips(targetRow.trips) : "";
+        modalState.autoTextSnapshot = autoDesc;
+        $("inputT1RowDesc").value = targetRow ? (targetRow.customDescText || autoDesc) : "";
+        modalState.activeBg = (targetRow && targetRow.rowBg) || "";
+
+        const isCustom = Boolean(targetRow && targetRow.isCustomRow);
+        $("wrapDeleteT1CustomRow").style.display = isCustom ? "block" : "none";
+        $("btnDeleteT1CustomRow").onclick = () => {
+          db.tableOverrides.t1CustomRows = (db.tableOverrides.t1CustomRows || []).filter((x) => x.id !== itemKey);
+          saveDatabase(db);
+          $("cellCustomModal").classList.remove("open");
+          renderAll();
+          showToast("🗑️ 已刪除此筆自訂列");
+        };
+      }
+
+      const syncT1RowUi = () => {
+        $("inputT1RowBg").value = modalState.activeBg || "#ffffff";
+        $("badgeT1RowBgState").textContent = modalState.activeBg ? `已選底色 ${modalState.activeBg}` : "預設白底";
+        $("badgeT1RowBgState").style.color = modalState.activeBg ? "#0f62fe" : "#475569";
+        renderSwatchDots("swatchesT1RowBg", BG_SWATCH_PALETTE, modalState.activeBg, (hex) => {
+          modalState.activeBg = hex;
+          syncT1RowUi();
+        });
+      };
+      syncT1RowUi();
+      $("inputT1RowBg").oninput = (e) => { modalState.activeBg = e.target.value; syncT1RowUi(); };
+      $("btnClearT1RowBg").onclick = () => { modalState.activeBg = ""; syncT1RowUi(); };
+    }
+
+    // [E] 表1 底部結算文字與總額覆寫
+    else if (modeKey === "t1_footer") {
+      const fOv = (db.tableOverrides.t1Footers && db.tableOverrides.t1Footers[currentMonth]) || {};
+      $("cellCustomModalTitle").textContent = `🚗 表1 底部結算數字與文字自訂`;
+      $("inputT1SumEtagOverride").value = fOv.sumEtagOverride || "";
+      $("inputT1SumKmOverride").value = fOv.sumKmOverride || "";
+      $("inputT1GrandOverride").value = fOv.grandOverride || "";
+      $("inputT1FormulaOverride").value = fOv.formulaOverride || "";
       $("inputT1ExtraFooter").value = fOv.extraFooterNote || "";
     }
 
@@ -1737,71 +2098,120 @@
     $("btnT3QuickToggleLeave").addEventListener("click", quickToggleLeave);
 
     $("btnResetCellOverride").addEventListener("click", () => {
-      const tableKey = $("cellCustomTable").value;
+      const modeKey = $("cellCustomTable").value;
       const itemKey = $("cellCustomKey").value;
-      if (tableKey === "t2" && db.tableOverrides.t2Cells) {
+      if (modeKey === "t2" && db.tableOverrides.t2Cells) {
         delete db.tableOverrides.t2Cells[itemKey];
-      } else if (tableKey === "t3" && db.tableOverrides.t3Cells) {
+      } else if (modeKey === "t3_cell" && db.tableOverrides.t3Cells) {
         delete db.tableOverrides.t3Cells[itemKey];
-      } else if (tableKey === "t1") {
-        if (itemKey && db.tableOverrides.t1Rows) delete db.tableOverrides.t1Rows[itemKey];
-        if (db.tableOverrides.t1Footers) delete db.tableOverrides.t1Footers[currentMonth];
+      } else if (modeKey === "t3_task") {
+        const t = db.tasks.find((x) => x.id === itemKey);
+        if (t) {
+          t.customT3Text = "";
+          t.customBg = "";
+          t.customFg = "";
+        }
+      } else if (modeKey === "t1_row" && db.tableOverrides.t1Rows) {
+        delete db.tableOverrides.t1Rows[itemKey];
+      } else if (modeKey === "t1_footer" && db.tableOverrides.t1Footers) {
+        delete db.tableOverrides.t1Footers[currentMonth];
       }
       saveDatabase(db);
       close();
       renderAll();
-      showToast("↺ 已恢復系統自動產生的內容與顏色！");
+      showToast("↺ 已恢復系統自動產生的內容與預設顏色！");
     });
 
     $("btnSaveCellModal").addEventListener("click", () => {
-      const tableKey = $("cellCustomTable").value;
+      const modeKey = $("cellCustomTable").value;
       const itemKey = $("cellCustomKey").value;
 
-      if (tableKey === "t2") {
-        const customText = $("inputT2CellText").value.trim();
-        const customBg = $("chkT2CellBg").checked ? $("inputT2CellBg").value : "";
-        const customFg = $("chkT2CellFg").checked ? $("inputT2CellFg").value : "";
-        if (!customText && !customBg && !customFg) {
+      if (modeKey === "t2") {
+        const textVal = $("inputT2CellText").value.trim();
+        const textChanged = textVal !== modalState.autoTextSnapshot.trim();
+        const prevOv = db.tableOverrides.t2Cells[itemKey] || {};
+        const keepCustomText = textChanged || Boolean(prevOv.hasCustomText);
+
+        if (!keepCustomText && !modalState.activeBg && !modalState.activeFg) {
           delete db.tableOverrides.t2Cells[itemKey];
         } else {
-          db.tableOverrides.t2Cells[itemKey] = { customText, customBg, customFg };
+          db.tableOverrides.t2Cells[itemKey] = {
+            hasCustomText: keepCustomText,
+            customText: keepCustomText ? textVal : "",
+            customBg: modalState.activeBg,
+            customFg: modalState.activeFg
+          };
         }
-      } else if (tableKey === "t3") {
+      } else if (modeKey === "t3_cell") {
         const curMeta = db.dayMeta[itemKey] || { isLeave: false };
         curMeta.holidayName = $("inputT3Holiday").value.trim();
         curMeta.leaveNotes = $("inputT3LeaveNotes").value.trim();
         db.dayMeta[itemKey] = curMeta;
 
-        const customBg = $("chkT3CellBg").checked ? $("inputT3CellBg").value : "";
         const extraCellText = $("inputT3ExtraText").value.trim();
-        if (!customBg && !extraCellText) {
+        if (!modalState.activeBg && !extraCellText) {
           delete db.tableOverrides.t3Cells[itemKey];
         } else {
-          db.tableOverrides.t3Cells[itemKey] = { customBg, extraCellText };
+          db.tableOverrides.t3Cells[itemKey] = {
+            customBg: modalState.activeBg,
+            extraCellText,
+            extraCellBg: modalState.extraBg || "#ffffff"
+          };
         }
-      } else if (tableKey === "t1") {
-        if (itemKey) {
+      } else if (modeKey === "t3_task") {
+        const t = db.tasks.find((x) => x.id === itemKey);
+        if (t) {
+          const textVal = $("inputT3TaskCustomText").value.trim();
+          t.customT3Text = (textVal !== modalState.autoTextSnapshot.trim()) ? textVal : "";
+          t.customBg = modalState.activeBg;
+          t.customFg = modalState.activeFg;
+        }
+      } else if (modeKey === "t1_new_row") {
+        db.tableOverrides.t1CustomRows.push({
+          id: uid("t1row"),
+          yearMonth: currentMonth,
+          dateLabel: $("inputT1RowDateLabel").value.trim() || formatDateSlashWithWeekday(`${currentMonth}-01`),
+          etagText: $("inputT1RowEtag").value.trim() || "—",
+          kmText: $("inputT1RowKm").value.trim() || "—",
+          descText: $("inputT1RowDesc").value.trim(),
+          rowBg: modalState.activeBg
+        });
+      } else if (modeKey === "t1_row") {
+        const customHit = (db.tableOverrides.t1CustomRows || []).find((x) => x.id === itemKey);
+        if (customHit) {
+          customHit.dateLabel = $("inputT1RowDateLabel").value.trim();
+          customHit.etagText = $("inputT1RowEtag").value.trim();
+          customHit.kmText = $("inputT1RowKm").value.trim();
+          customHit.descText = $("inputT1RowDesc").value.trim();
+          customHit.rowBg = modalState.activeBg;
+        } else {
+          const dateText = $("inputT1RowDateLabel").value.trim();
           const etagText = $("inputT1RowEtag").value.trim();
           const kmText = $("inputT1RowKm").value.trim();
-          const descText = $("inputT1RowDesc").value.trim();
-          if (!etagText && !kmText && !descText) {
-            delete db.tableOverrides.t1Rows[itemKey];
-          } else {
-            db.tableOverrides.t1Rows[itemKey] = { etagText, kmText, descText };
-          }
+          const descVal = $("inputT1RowDesc").value.trim();
+          const descText = (descVal !== modalState.autoTextSnapshot.trim()) ? descVal : "";
+          db.tableOverrides.t1Rows[itemKey] = {
+            dateText,
+            etagText,
+            kmText,
+            descText,
+            rowBg: modalState.activeBg
+          };
         }
-        const extraFooterNote = $("inputT1ExtraFooter").value.trim();
-        if (extraFooterNote) {
-          db.tableOverrides.t1Footers[currentMonth] = { extraFooterNote };
-        } else {
-          delete db.tableOverrides.t1Footers[currentMonth];
-        }
+      } else if (modeKey === "t1_footer") {
+        db.tableOverrides.t1Footers[currentMonth] = {
+          sumEtagOverride: $("inputT1SumEtagOverride").value.trim(),
+          sumKmOverride: $("inputT1SumKmOverride").value.trim(),
+          grandOverride: $("inputT1GrandOverride").value.trim(),
+          formulaOverride: $("inputT1FormulaOverride").value.trim(),
+          extraFooterNote: $("inputT1ExtraFooter").value.trim()
+        };
       }
 
       saveDatabase(db);
       close();
       renderAll();
-      showToast("✅ 已套用自訂內容與顏色！");
+      showToast("✅ 已立即套用自訂內容與顏色！");
     });
   }
 
@@ -1907,23 +2317,81 @@
     return Object.entries(db.dayMeta).filter(([d, m]) => d.startsWith(ym) && m && m.isLeave).length;
   }
 
-  function computeTrafficSummary(ym) {
+  // 統一組裝 表1 顯示列 (合併派遣自動列 + 單列自訂覆寫 + 手動新增自訂列，並連動重算加總！)
+  function buildTable1RowsAndSummary(ym) {
     const tasks = getMonthTasks(ym).filter((t) => t.hasTraffic);
-    let totalEtag = 0;
-    let totalKm = 0;
+    const map = new Map();
     let totalDriveMin = 0;
 
     tasks.forEach((t) => {
-      totalEtag += Number(t.etag) || 0;
+      if (!map.has(t.date)) {
+        map.set(t.date, { date: t.date, etagSum: 0, kmSum: 0, trips: [] });
+      }
+      const g = map.get(t.date);
+      g.etagSum += Number(t.etag) || 0;
       if (t.claimKm && !t.kmNotCounted) {
-        totalKm += Number(t.kmTotal) || 0;
+        g.kmSum += Number(t.kmTotal) || 0;
       }
       if (!t.timeNotCounted) {
         totalDriveMin += Number(t.driveMinutes) || 0;
       }
+      g.trips.push(t);
     });
 
+    const rowOvs = (db.tableOverrides && db.tableOverrides.t1Rows) || {};
+    const rowsData = [];
+
+    Array.from(map.values()).forEach((g) => {
+      const ov = rowOvs[g.date] || {};
+      const autoEtag = g.etagSum > 0 ? formatNum(g.etagSum) : "—";
+      const autoKm = g.kmSum > 0 ? formatNum(Math.round(g.kmSum * 100) / 100) : "—";
+
+      const etagDisplay = (ov.etagText !== undefined && ov.etagText !== "") ? ov.etagText : autoEtag;
+      const kmDisplay = (ov.kmText !== undefined && ov.kmText !== "") ? ov.kmText : autoKm;
+      const dateLabel = (ov.dateText !== undefined && ov.dateText !== "") ? ov.dateText : formatDateSlashWithWeekday(g.date);
+
+      rowsData.push({
+        rowKey: g.date,
+        isCustomRow: false,
+        dateLabel,
+        etagDisplay,
+        kmDisplay,
+        customDescText: (ov.descText && ov.descText.trim()) ? ov.descText.trim() : "",
+        rowBg: ov.rowBg || "",
+        trips: g.trips
+      });
+    });
+
+    // 加入該月份手動新增的表1自訂列
+    const customRows = ((db.tableOverrides && db.tableOverrides.t1CustomRows) || []).filter(
+      (r) => r.yearMonth === ym
+    );
+    customRows.forEach((cr) => {
+      rowsData.push({
+        rowKey: cr.id,
+        isCustomRow: true,
+        dateLabel: cr.dateLabel || "",
+        etagDisplay: cr.etagText || "—",
+        kmDisplay: cr.kmText || "—",
+        customDescText: cr.descText || " ",
+        rowBg: cr.rowBg || "",
+        trips: []
+      });
+    });
+
+    // 依表上實際顯示之數值進行加總 (讓手動改數字或手動加列都能自動重算！)
+    let totalEtag = 0;
+    let totalKm = 0;
+    rowsData.forEach((r) => {
+      const numE = parseFloat(String(r.etagDisplay).replace(/[^0-9.-]/g, ""));
+      if (!Number.isNaN(numE) && numE > 0) totalEtag += numE;
+      const numK = parseFloat(String(r.kmDisplay).replace(/[^0-9.-]/g, ""));
+      if (!Number.isNaN(numK) && numK > 0) totalKm += numK;
+    });
+
+    totalEtag = Math.round(totalEtag * 100) / 100;
     totalKm = Math.round(totalKm * 100) / 100;
+
     const kmUnit = Number(db.settings.evKmPerUnit) || 6;
     const priceUnit = Number(db.settings.evPricePerUnit) || 5;
     const evCost = Math.round((totalKm / kmUnit) * priceUnit);
@@ -1934,22 +2402,25 @@
     const grandTotal = trafficSubsidy + otherSum;
 
     return {
-      tasks,
-      totalEtag,
-      totalKm,
-      totalDriveMin,
-      evCost,
-      trafficSubsidy,
-      expenses,
-      otherSum,
-      grandTotal
+      rowsData,
+      summary: {
+        tasks,
+        totalEtag,
+        totalKm,
+        totalDriveMin,
+        evCost,
+        trafficSubsidy,
+        expenses,
+        otherSum,
+        grandTotal
+      }
     };
   }
 
   function renderStatsAndBadges() {
     const mTasks = getMonthTasks(currentMonth);
     const leaveDays = getMonthLeavesCount(currentMonth);
-    const tSum = computeTrafficSummary(currentMonth);
+    const { summary: tSum } = buildTable1RowsAndSummary(currentMonth);
 
     $("tabCountTasks").textContent = `${mTasks.length}筆`;
     $("tabSumTraffic").textContent = `$${tSum.grandTotal}`;
@@ -2165,28 +2636,8 @@
   }
 
   // =========================================================================
-  // 表1：交通資料彙整表 (支援多點連續路線、自訂表頭與單列文字覆寫)
+  // 表1：交通資料彙整表
   // =========================================================================
-  function getGroupedTrafficDays(ym) {
-    const tSum = computeTrafficSummary(ym);
-    const map = new Map();
-    tSum.tasks.forEach((t) => {
-      if (!map.has(t.date)) {
-        map.set(t.date, { date: t.date, etagSum: 0, kmSum: 0, driveMinSum: 0, trips: [] });
-      }
-      const g = map.get(t.date);
-      g.etagSum += Number(t.etag) || 0;
-      if (t.claimKm && !t.kmNotCounted) {
-        g.kmSum += Number(t.kmTotal) || 0;
-      }
-      if (!t.timeNotCounted) {
-        g.driveMinSum += Number(t.driveMinutes) || 0;
-      }
-      g.trips.push(t);
-    });
-    return { groups: Array.from(map.values()), summary: tSum };
-  }
-
   function renderTripHtmlForT1(t) {
     if (t.routeMode === "multistop" && Array.isArray(t.stops) && t.stops.length > 0) {
       const chain = [t.stops[0].from || t.origin || "起點"];
@@ -2231,45 +2682,37 @@
     if (!paper) return;
 
     const { rocYear, month } = parseYearMonth(currentMonth);
-    const { groups, summary } = getGroupedTrafficDays(currentMonth);
+    const { rowsData, summary } = buildTable1RowsAndSummary(currentMonth);
     const kmUnit = db.settings.evKmPerUnit || 6;
     const priceUnit = db.settings.evPricePerUnit || 5;
     const t1Headers = getEffectiveT1Headers(currentMonth);
-    const rowOvs = (db.tableOverrides && db.tableOverrides.t1Rows) || {};
     const footerOv = (db.tableOverrides && db.tableOverrides.t1Footers && db.tableOverrides.t1Footers[currentMonth]) || {};
 
     let rowsHtml = "";
-    if (groups.length === 0) {
+    if (rowsData.length === 0) {
       rowsHtml = `
-        <tr>
+        <tr data-t1-add-empty="1" style="cursor:pointer;">
           <td colspan="4" style="text-align:center; padding:28px; color:#64748b;">
-            ${rocYear}年${month}月 尚無勾選「開車往返」之交通紀錄
+            ${rocYear}年${month}月 尚無勾選「開車往返」之交通紀錄（點此或點上方「➕ 新增表1列」可直接手動填列）
           </td>
         </tr>
       `;
     } else {
-      groups.forEach((g) => {
-        const ov = rowOvs[g.date] || {};
-        const etagCell = (ov.etagText !== undefined && ov.etagText !== "")
-          ? ov.etagText
-          : (g.etagSum > 0 ? formatNum(g.etagSum) : "—");
-        const kmCell = (ov.kmText !== undefined && ov.kmText !== "")
-          ? ov.kmText
-          : (g.kmSum > 0 ? formatNum(Math.round(g.kmSum * 100) / 100) : "—");
-
+      rowsData.forEach((r) => {
+        const bgStyle = r.rowBg ? `style="background-color:${escapeHtml(r.rowBg)};"` : "";
         let descHtml = "";
-        if (ov.descText && ov.descText.trim()) {
-          descHtml = `<div style="font-weight:600; white-space:pre-line;">${escapeHtml(ov.descText.trim())}</div>`;
+        if (r.customDescText) {
+          descHtml = `<div style="font-weight:600; white-space:pre-line;">${escapeHtml(r.customDescText)}</div>`;
         } else {
-          descHtml = g.trips.map((t) => renderTripHtmlForT1(t)).join("");
+          descHtml = (r.trips || []).map((t) => renderTripHtmlForT1(t)).join("");
         }
 
         rowsHtml += `
-          <tr class="t1-clickable-row" data-t1-row-date="${g.date}" title="點擊可自訂此列顯示文字">
-            <td class="t1-col-date">${escapeHtml(formatDateSlashWithWeekday(g.date))}</td>
-            <td class="t1-col-etag">${escapeHtml(etagCell)}</td>
-            <td class="t1-col-km">${escapeHtml(kmCell)}</td>
-            <td class="t1-col-desc">${descHtml}</td>
+          <tr class="t1-clickable-row" data-t1-row-key="${escapeHtml(r.rowKey)}" title="點擊可直接修改此列文字與底色">
+            <td class="t1-col-date" ${bgStyle}>${escapeHtml(r.dateLabel)}</td>
+            <td class="t1-col-etag">${escapeHtml(r.etagDisplay)}</td>
+            <td class="t1-col-km">${escapeHtml(r.kmDisplay)}</td>
+            <td class="t1-col-desc" ${bgStyle}>${descHtml}</td>
           </tr>
         `;
       });
@@ -2287,6 +2730,17 @@
         </div>
       `;
     }
+
+    const dispSumEtag = footerOv.sumEtagOverride || formatNum(summary.totalEtag);
+    const dispSumKm = footerOv.sumKmOverride || formatNum(summary.totalKm);
+    const dispGrand = footerOv.grandOverride
+      ? (footerOv.grandOverride.startsWith("$") ? footerOv.grandOverride : "$" + footerOv.grandOverride)
+      : `$${summary.grandTotal}`;
+
+    const formulaHtml = (footerOv.formulaOverride && footerOv.formulaOverride.trim())
+      ? `<div style="white-space:pre-line; font-weight:700;">${escapeHtml(footerOv.formulaOverride.trim())}</div>`
+      : `<div>電車電費計算方式：</div>
+         <div><strong>(${formatNum(summary.totalKm)}/${formatNum(kmUnit)}km)*${formatNum(priceUnit)}元=${summary.evCost} (四捨五入)</strong></div>`;
 
     const extraFooterHtml = footerOv.extraFooterNote
       ? `<div style="margin-top:8px; font-weight:700; white-space:pre-line; color:#334155;">${escapeHtml(footerOv.extraFooterNote)}</div>`
@@ -2314,25 +2768,22 @@
         </tbody>
       </table>
 
-      <div class="t1-summary-grid">
+      <div class="t1-summary-grid" data-t1-footer-edit="1" style="cursor:pointer;" title="點擊可自訂總計數字或公式文字">
         <div class="t1-sum-spacer"></div>
-        <div class="t1-sum-etag">${formatNum(summary.totalEtag)}<br>$</div>
-        <div class="t1-sum-km">${formatNum(summary.totalKm)}<br>km</div>
-        <div class="t1-sum-formula">
-          <div>電車電費計算方式：</div>
-          <div><strong>(${formatNum(summary.totalKm)}/${formatNum(kmUnit)}km)*${formatNum(priceUnit)}元=${summary.evCost} (四捨五入)</strong></div>
-        </div>
+        <div class="t1-sum-etag">${escapeHtml(dispSumEtag)}<br>$</div>
+        <div class="t1-sum-km">${escapeHtml(dispSumKm)}<br>km</div>
+        <div class="t1-sum-formula">${formulaHtml}</div>
       </div>
 
-      <div class="t1-footer-notes" data-t1-footer-edit="1" style="cursor:pointer;" title="點擊可新增或修改底部補充備註">
+      <div class="t1-footer-notes" data-t1-footer-edit="1" style="cursor:pointer;" title="點擊可自訂底部結算與補充備註">
         <div>本月申請之交通補助費為：</div>
         <div><strong>(eTag${formatNum(summary.totalEtag)})+(電車電費${summary.evCost})=${summary.trafficSubsidy}</strong></div>
         ${otherExpHtml}
-        <div class="t1-grand-total">${month}月申請總費用為：$${summary.grandTotal}</div>
+        <div class="t1-grand-total">${month}月申請總費用為：${escapeHtml(dispGrand)}</div>
         ${extraFooterHtml}
         <div class="no-print" style="margin-top:10px; font-size:0.82rem; color:#64748b; border-top:1px dashed #e2e8f0; padding-top:8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-          <span>⏱️ 統計參考：本月共 ${summary.tasks.length} 趟交通紀錄，累計有計時開車時間共 <strong>${formatDriveDuration(summary.totalDriveMin, false)}</strong>。</span>
-          <span class="edit-hint-pill">✏️ 點擊底部可加註文字</span>
+          <span>⏱️ 累計有計時開車時間共 <strong>${formatDriveDuration(summary.totalDriveMin, false)}</strong></span>
+          <span class="edit-hint-pill">✏️ 點擊任意列或底部皆可自訂內容與顏色</span>
         </div>
       </div>
     `;
@@ -2340,13 +2791,16 @@
     paper.querySelectorAll("[data-click-header='t1']").forEach((el) => {
       el.addEventListener("click", () => openHeaderEditModal("t1"));
     });
-    paper.querySelectorAll("[data-t1-row-date]").forEach((tr) => {
-      tr.addEventListener("click", () => openCellCustomModal("t1", tr.dataset.t1RowDate));
+    paper.querySelectorAll("[data-t1-row-key]").forEach((tr) => {
+      tr.addEventListener("click", () => openCellCustomModal("t1_row", tr.dataset.t1RowKey));
     });
-    const footerEl = paper.querySelector("[data-t1-footer-edit]");
-    if (footerEl) {
-      footerEl.addEventListener("click", () => openCellCustomModal("t1", ""));
+    const emptyRow = paper.querySelector("[data-t1-add-empty]");
+    if (emptyRow) {
+      emptyRow.addEventListener("click", () => openCellCustomModal("t1_new_row", ""));
     }
+    paper.querySelectorAll("[data-t1-footer-edit]").forEach((el) => {
+      el.addEventListener("click", () => openCellCustomModal("t1_footer", ""));
+    });
 
     renderOtherExpensesManagerList(summary.expenses);
   }
@@ -2483,7 +2937,7 @@
   }
 
   // =========================================================================
-  // 表2：簡明任務休假月曆 (支援直接改表頭、單格自訂文字與底色)
+  // 表2：簡明任務休假月曆 (單格改字、改底色 100% 保留原有航拍/陪考內容)
   // =========================================================================
   function renderTable2() {
     const paper = $("reportTable2Paper");
@@ -2513,27 +2967,36 @@
         const info = getTable2DayItems(dayTasks);
         const dateLabel = `${cell.month}/${cell.day}`;
 
-        // 若有單格自訂文字或自訂底色覆寫
-        if ((ov.customText && ov.customText.trim()) || ov.customBg || ov.customFg) {
+        const hasCustomText = ov.hasCustomText === true || (ov.customText !== undefined && ov.customText !== "");
+        if (hasCustomText || ov.customBg || ov.customFg) {
+          const isFullAerial = info.aerialList.length > 0 && info.examList.length === 0 && info.regions.length === 0;
+          const isFullExam = info.examList.length > 0 && info.regions.length === 0 && info.aerialList.length === 0;
           const hasAnyWork = info.examList.length > 0 || info.aerialList.length > 0 || info.regions.length > 0;
-          const baseCls = hasAnyWork ? "t2-cell-work" : (meta.isLeave ? "t2-cell-leave" : "t2-cell-blank");
+
+          let baseCls = "t2-cell-blank";
+          if (isFullAerial) baseCls = "t2-cell-aerial-full";
+          else if (isFullExam) baseCls = "t2-cell-exam-full";
+          else if (hasAnyWork) baseCls = "t2-cell-work";
+          else if (meta.isLeave) baseCls = "t2-cell-leave";
+
           const inlineStyle = [
             ov.customBg ? `background-color:${escapeHtml(ov.customBg)} !important;` : "",
             ov.customFg ? `color:${escapeHtml(ov.customFg)} !important;` : ""
           ].join("");
 
-          let bodyContent = "";
-          if (ov.customText && ov.customText.trim()) {
-            bodyContent = ov.customText
-              .trim()
-              .split("\n")
-              .map((ln) => `<div class="t2-region-text" ${ov.customFg ? `style="color:${escapeHtml(ov.customFg)};"` : ""}>${escapeHtml(ln)}</div>`)
-              .join("");
-          } else {
-            bodyContent = info.regions
-              .map((r) => `<div class="t2-region-text ${r.isBlueText ? "blue-text" : ""}" ${ov.customFg ? `style="color:${escapeHtml(ov.customFg)};"` : ""}>${escapeHtml(r.label)}</div>`)
-              .join("");
-          }
+          const linesToShow = hasCustomText
+            ? String(ov.customText || "").split("\n").filter(Boolean)
+            : getAutoTextLinesForT2(info);
+
+          const bodyContent = linesToShow
+            .map((ln) => {
+              const isBlue = !ov.customFg && !isFullAerial && !isFullExam && ln === "中彰";
+              const fgStyle = ov.customFg
+                ? `style="color:${escapeHtml(ov.customFg)};"`
+                : (isFullAerial || isFullExam ? `style="color:inherit;"` : "");
+              return `<div class="t2-region-text ${isBlue ? "blue-text" : ""}" ${fgStyle}>${escapeHtml(ln)}</div>`;
+            })
+            .join("");
 
           tbodyHtml += `
             <td class="${baseCls}" style="${inlineStyle}" data-t2-date="${cell.dateStr}">
@@ -2661,7 +3124,7 @@
   }
 
   // =========================================================================
-  // 表3：詳細任務管制月曆 (支援直接改表頭、多行案名、自訂色塊與單格自訂)
+  // 表3：詳細任務管制月曆 (整格可點、任務色塊可原地改字改色！)
   // =========================================================================
   function renderTable3() {
     const paper = $("reportTable3Paper");
@@ -2715,82 +3178,118 @@
 
         let eventsHtml = "";
         dayTasks.forEach((t) => {
-          const customBlockStyle = t.customBg
-            ? `style="background-color:${escapeHtml(t.customBg)};color:${escapeHtml(t.customFg || "#fff")};"`
-            : "";
+          const styleParts = [];
+          if (t.customBg) styleParts.push(`background-color:${escapeHtml(t.customBg)} !important;`);
+          if (t.customFg) styleParts.push(`color:${escapeHtml(t.customFg)} !important;`);
+          const customBlockStyle = styleParts.length > 0 ? `style="${styleParts.join("")}"` : "";
+
+          const hasCustomT3 = t.customT3Text !== undefined && t.customT3Text !== "";
 
           if (t.category === "teaching") {
             const bgClass =
               t.cardColor === "pink" ? "bg-pink" : t.cardColor === "yellow" ? "bg-yellow" : "bg-blue";
-            const areaTag =
-              t.teachingArea === "中彰" ? `🛩️${escapeHtml(t.teachingArea)}` : escapeHtml(t.teachingArea);
-            const timeRange = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
-            const stLines = (t.studentsList || [])
-              .map((s) => `<div>${escapeHtml(s.name)} ${escapeHtml(s.detail || "")}</div>`)
-              .join("");
-
-            eventsHtml += `
-              <div class="t3-event-block t3-event-teaching ${bgClass}" ${customBlockStyle} data-t3-task="${t.id}">
-                <div class="t3-teaching-head">
-                  <span>${escapeHtml(timeRange)}</span>
-                  <span>${areaTag}</span>
+            if (hasCustomT3) {
+              eventsHtml += `
+                <div class="t3-event-block t3-event-teaching ${bgClass}" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
+                  <div style="white-space:pre-line;">${escapeHtml(t.customT3Text)}</div>
                 </div>
-                ${stLines}
-              </div>
-            `;
-          } else if (t.category === "exam") {
-            const exLines = (t.examinees || [])
-              .map((ex) => {
-                const shortCls = EXAM_CLASS_SHORT[ex.classType] || ex.classType;
-                const detailHtml = escapeHtml(ex.examDetail || "").replace(/\n/g, "<br>");
-                return `<div>(${escapeHtml(shortCls)})${escapeHtml(ex.name)} ${detailHtml}</div>`;
-              })
-              .join("");
+              `;
+            } else {
+              const areaTag =
+                t.teachingArea === "中彰" ? `🛩️${escapeHtml(t.teachingArea)}` : escapeHtml(t.teachingArea);
+              const timeRange = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
+              const stLines = (t.studentsList || [])
+                .map((s) => `<div>${escapeHtml(s.name)} ${escapeHtml(s.detail || "")}</div>`)
+                .join("");
 
-            eventsHtml += `
-              <div class="t3-event-block t3-event-exam" ${customBlockStyle} data-t3-task="${t.id}">
-                <div>${escapeHtml(t.startTime || "09:30")}</div>
-                ${exLines}
-                <div>${escapeHtml(t.examVenue || "弘光科技大學")}</div>
-                <div>陪考教練_${escapeHtml(t.coachName || db.settings.defaultCoach)}</div>
-              </div>
-            `;
+              eventsHtml += `
+                <div class="t3-event-block t3-event-teaching ${bgClass}" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
+                  <div class="t3-teaching-head">
+                    <span>${escapeHtml(timeRange)}</span>
+                    <span>${areaTag}</span>
+                  </div>
+                  ${stLines}
+                </div>
+              `;
+            }
+          } else if (t.category === "exam") {
+            if (hasCustomT3) {
+              eventsHtml += `
+                <div class="t3-event-block t3-event-exam" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
+                  <div style="white-space:pre-line;">${escapeHtml(t.customT3Text)}</div>
+                </div>
+              `;
+            } else {
+              const exLines = (t.examinees || [])
+                .map((ex) => {
+                  const shortCls = EXAM_CLASS_SHORT[ex.classType] || ex.classType;
+                  const detailHtml = escapeHtml(ex.examDetail || "").replace(/\n/g, "<br>");
+                  return `<div>(${escapeHtml(shortCls)})${escapeHtml(ex.name)} ${detailHtml}</div>`;
+                })
+                .join("");
+
+              eventsHtml += `
+                <div class="t3-event-block t3-event-exam" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
+                  <div>${escapeHtml(t.startTime || "09:30")}</div>
+                  ${exLines}
+                  <div>${escapeHtml(t.examVenue || "弘光科技大學")}</div>
+                  <div>陪考教練_${escapeHtml(t.coachName || db.settings.defaultCoach)}</div>
+                </div>
+              `;
+            }
           } else if (t.category === "aerial") {
-            const timeRange = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
-            const projHtml = escapeHtml(t.projectName || "").replace(/\n/g, "<br>");
-            const pilotLine = (t.pilotMain || t.pilotSub)
-              ? `<div>主手:${escapeHtml(t.pilotMain || "—")} | 副手:${escapeHtml(t.pilotSub || "—")}</div>`
-              : "";
-            eventsHtml += `
-              <div class="t3-event-block t3-event-aerial" ${customBlockStyle} data-t3-task="${t.id}">
-                ${timeRange ? `<div>${escapeHtml(timeRange)}</div>` : ""}
-                <div style="font-size:0.83rem; margin:2px 0;">${projHtml}</div>
-                ${pilotLine}
-              </div>
-            `;
+            if (hasCustomT3) {
+              eventsHtml += `
+                <div class="t3-event-block t3-event-aerial" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
+                  <div style="white-space:pre-line;">${escapeHtml(t.customT3Text)}</div>
+                </div>
+              `;
+            } else {
+              const timeRange = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
+              const projHtml = escapeHtml(t.projectName || "").replace(/\n/g, "<br>");
+              const pilotLine = (t.pilotMain || t.pilotSub)
+                ? `<div>主手:${escapeHtml(t.pilotMain || "—")} | 副手:${escapeHtml(t.pilotSub || "—")}</div>`
+                : "";
+              eventsHtml += `
+                <div class="t3-event-block t3-event-aerial" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
+                  ${timeRange ? `<div>${escapeHtml(timeRange)}</div>` : ""}
+                  <div style="font-size:0.83rem; margin:2px 0;">${projHtml}</div>
+                  ${pilotLine}
+                </div>
+              `;
+            }
           } else {
-            const timeRange = t.startTime ? `${t.startTime}${t.endTime ? "~" + t.endTime : "~"}` : "";
-            const titleHtml = escapeHtml(t.title || "").replace(/\n/g, "<br>");
-            eventsHtml += `
-              <div class="t3-event-block t3-event-other" ${customBlockStyle} data-t3-task="${t.id}">
-                ${timeRange ? `<div>${escapeHtml(timeRange)}</div>` : ""}
-                <div>${titleHtml}</div>
-              </div>
-            `;
+            if (hasCustomT3) {
+              eventsHtml += `
+                <div class="t3-event-block t3-event-other" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
+                  <div style="white-space:pre-line;">${escapeHtml(t.customT3Text)}</div>
+                </div>
+              `;
+            } else {
+              const timeRange = t.startTime ? `${t.startTime}${t.endTime ? "~" + t.endTime : "~"}` : "";
+              const titleHtml = escapeHtml(t.title || "").replace(/\n/g, "<br>");
+              eventsHtml += `
+                <div class="t3-event-block t3-event-other" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
+                  ${timeRange ? `<div>${escapeHtml(timeRange)}</div>` : ""}
+                  <div>${titleHtml}</div>
+                </div>
+              `;
+            }
           }
         });
 
         if (ov.extraCellText && ov.extraCellText.trim()) {
+          const exBg = ov.extraCellBg ? `style="background-color:${escapeHtml(ov.extraCellBg)};color:${getContrastTextColor(ov.extraCellBg)};"` : "";
           eventsHtml += `
-            <div class="t3-event-block t3-event-other" data-t3-date-edit="${cell.dateStr}">
+            <div class="t3-event-block t3-event-other" ${exBg}>
               <div style="white-space:pre-line;">${escapeHtml(ov.extraCellText.trim())}</div>
             </div>
           `;
         }
 
         tbodyHtml += `
-          <td class="${tdClass}" ${tdStyle}>
-            <div class="t3-day-header" data-t3-date-edit="${cell.dateStr}" style="cursor:pointer;" title="點擊可自訂此格底色、備註、補充文字或新增任務">
+          <td class="${tdClass}" ${tdStyle} data-t3-cell-date="${cell.dateStr}" title="點擊此格任意處可自訂底色、備註或自由填字">
+            <div class="t3-day-header">
               <span class="t3-day-num">${cell.month}/${cell.day}</span>
               <div class="t3-day-notes">${notesHtml}</div>
             </div>
@@ -2822,22 +3321,24 @@
 
     paper.querySelector("[data-click-header='t3']").addEventListener("click", () => openHeaderEditModal("t3"));
 
+    // 點擊任務色塊：原地彈出「表3 色塊內容與顏色編輯視窗」！
     paper.querySelectorAll("[data-t3-task]").forEach((el) => {
       el.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        startEditTask(el.dataset.t3Task);
+        openCellCustomModal("t3_task", el.dataset.t3Task);
       });
     });
 
-    paper.querySelectorAll("[data-t3-date-edit]").forEach((el) => {
-      el.addEventListener("click", () => {
-        openCellCustomModal("t3", el.dataset.t3DateEdit);
+    // 點擊日期格任意區域：彈出「表3 單日整格底色與自由文字編輯視窗」！
+    paper.querySelectorAll("[data-t3-cell-date]").forEach((td) => {
+      td.addEventListener("click", () => {
+        openCellCustomModal("t3_cell", td.dataset.t3CellDate);
       });
     });
   }
 
   // =========================================================================
-  // 設定頁：參數、常用路線庫 (支援「不計」、多點連續與編輯)、學員名冊管理
+  // 設定頁：參數、常用路線庫、學員名冊管理
   // =========================================================================
   function resetRoutePresetForm() {
     $("editRouteId").value = "";
@@ -3019,7 +3520,6 @@
       showToast("💾 已儲存公式與報表表頭設定！");
     });
 
-    // 預設路線庫：模式切換與「不計」勾選
     document.querySelectorAll("#presetRouteModeSwitch .rmode-btn").forEach((btn) => {
       btn.addEventListener("click", () => setPresetRouteMode(btn.dataset.prmode));
     });
@@ -3250,25 +3750,20 @@
 
   function exportTable1Excel() {
     const { rocYear, month } = parseYearMonth(currentMonth);
-    const { groups, summary } = getGroupedTrafficDays(currentMonth);
+    const { rowsData, summary } = buildTable1RowsAndSummary(currentMonth);
     const kmUnit = db.settings.evKmPerUnit || 6;
     const priceUnit = db.settings.evPricePerUnit || 5;
     const colors = db.settings.colors || DEFAULT_COLORS;
     const t1Headers = getEffectiveT1Headers(currentMonth);
-    const rowOvs = (db.tableOverrides && db.tableOverrides.t1Rows) || {};
     const footerOv = (db.tableOverrides && db.tableOverrides.t1Footers && db.tableOverrides.t1Footers[currentMonth]) || {};
 
     let trs = "";
-    groups.forEach((g) => {
-      const ov = rowOvs[g.date] || {};
-      const etagCell = (ov.etagText !== undefined && ov.etagText !== "") ? ov.etagText : (g.etagSum > 0 ? formatNum(g.etagSum) : "—");
-      const kmCell = (ov.kmText !== undefined && ov.kmText !== "") ? ov.kmText : (g.kmSum > 0 ? formatNum(Math.round(g.kmSum * 100) / 100) : "—");
-
+    rowsData.forEach((r) => {
       let descLines = "";
-      if (ov.descText && ov.descText.trim()) {
-        descLines = escapeHtml(ov.descText.trim()).replace(/\n/g, '<br style="mso-data-placement:same-cell;"/>');
+      if (r.customDescText) {
+        descLines = escapeHtml(r.customDescText).replace(/\n/g, '<br style="mso-data-placement:same-cell;"/>');
       } else {
-        descLines = g.trips
+        descLines = (r.trips || [])
           .map((t) => {
             if (t.routeMode === "multistop" && Array.isArray(t.stops) && t.stops.length > 0) {
               const chain = [t.stops[0].from || t.origin, ...t.stops.map((s) => s.to)].filter(Boolean).join("——");
@@ -3276,19 +3771,20 @@
               return `${escapeHtml(chain)}<br style="mso-data-placement:same-cell;"/>    ${escapeHtml(brs)}${t.trafficNote ? "   " + escapeHtml(t.trafficNote) : ""}`;
             }
             const l = (t.hideBracketKm || t.kmNotCounted) ? "(...)" : `(${formatNum(t.kmOut)})`;
-            const r = (t.hideBracketKm || t.kmNotCounted) ? "(...)" : `(${formatNum(t.kmBack)})`;
+            const rb = (t.hideBracketKm || t.kmNotCounted) ? "(...)" : `(${formatNum(t.kmBack)})`;
             const note = t.trafficNote ? `   ${escapeHtml(t.trafficNote)}   ` : "          ";
-            return `${escapeHtml(t.origin)}——${escapeHtml(t.destination)}——${escapeHtml(t.origin)}<br style="mso-data-placement:same-cell;"/>    ${l}${note}${r}`;
+            return `${escapeHtml(t.origin)}——${escapeHtml(t.destination)}——${escapeHtml(t.origin)}<br style="mso-data-placement:same-cell;"/>    ${l}${note}${rb}`;
           })
           .join('<br style="mso-data-placement:same-cell;"/>');
       }
 
+      const rowBgStyle = r.rowBg ? `background:${r.rowBg};` : "";
       trs += `
         <tr>
-          <td style="border:1px solid #000; text-align:center; font-weight:bold; padding:6px;">${escapeHtml(formatDateSlashWithWeekday(g.date))}</td>
-          <td style="border:1px solid #000; text-align:center; font-weight:bold; background:${colors.t1EtagBg};">${escapeHtml(etagCell)}</td>
-          <td style="border:1px solid #000; text-align:center; font-weight:bold; background:${colors.t1KmBg};">${escapeHtml(kmCell)}</td>
-          <td style="border:1px solid #000; padding:6px;">${descLines}</td>
+          <td style="border:1px solid #000; text-align:center; font-weight:bold; padding:6px; ${rowBgStyle}">${escapeHtml(r.dateLabel)}</td>
+          <td style="border:1px solid #000; text-align:center; font-weight:bold; background:${colors.t1EtagBg};">${escapeHtml(r.etagDisplay)}</td>
+          <td style="border:1px solid #000; text-align:center; font-weight:bold; background:${colors.t1KmBg};">${escapeHtml(r.kmDisplay)}</td>
+          <td style="border:1px solid #000; padding:6px; ${rowBgStyle}">${descLines}</td>
         </tr>
       `;
     });
@@ -3299,6 +3795,16 @@
           `<tr><td colspan="4" style="font-weight:bold;">${escapeHtml(e.description)}$${formatNum(e.amount)}${e.note ? " (" + escapeHtml(e.note) + ")" : ""}</td></tr>`
       )
       .join("");
+
+    const dispSumEtag = footerOv.sumEtagOverride || formatNum(summary.totalEtag);
+    const dispSumKm = footerOv.sumKmOverride || formatNum(summary.totalKm);
+    const dispGrand = footerOv.grandOverride
+      ? (footerOv.grandOverride.startsWith("$") ? footerOv.grandOverride : "$" + footerOv.grandOverride)
+      : `$${summary.grandTotal}`;
+
+    const formulaCell = (footerOv.formulaOverride && footerOv.formulaOverride.trim())
+      ? escapeHtml(footerOv.formulaOverride.trim()).replace(/\n/g, '<br style="mso-data-placement:same-cell;"/>')
+      : `電車電費計算方式：<br style="mso-data-placement:same-cell;"/><b>(${formatNum(summary.totalKm)}/${formatNum(kmUnit)}km)*${formatNum(priceUnit)}元=${summary.evCost} (四捨五入)</b>`;
 
     const extraFooterRow = footerOv.extraFooterNote
       ? `<tr><td colspan="4">${escapeHtml(footerOv.extraFooterNote).replace(/\n/g, '<br style="mso-data-placement:same-cell;"/>')}</td></tr>`
@@ -3322,13 +3828,13 @@
           <tfoot>
             <tr>
               <td></td>
-              <td style="background:${colors.t1EtagBg}; text-align:center; font-weight:bold; padding:8px;">${formatNum(summary.totalEtag)}<br style="mso-data-placement:same-cell;"/>$</td>
-              <td style="background:${colors.t1KmBg}; text-align:center; font-weight:bold; padding:8px;">${formatNum(summary.totalKm)}<br style="mso-data-placement:same-cell;"/>km</td>
-              <td style="padding:8px;">電車電費計算方式：<br style="mso-data-placement:same-cell;"/><b>(${formatNum(summary.totalKm)}/${formatNum(kmUnit)}km)*${formatNum(priceUnit)}元=${summary.evCost} (四捨五入)</b></td>
+              <td style="background:${colors.t1EtagBg}; text-align:center; font-weight:bold; padding:8px;">${escapeHtml(dispSumEtag)}<br style="mso-data-placement:same-cell;"/>$</td>
+              <td style="background:${colors.t1KmBg}; text-align:center; font-weight:bold; padding:8px;">${escapeHtml(dispSumKm)}<br style="mso-data-placement:same-cell;"/>km</td>
+              <td style="padding:8px;">${formulaCell}</td>
             </tr>
             <tr><td colspan="4">本月申請之交通補助費為：<b>(eTag${formatNum(summary.totalEtag)})+(電車電費${summary.evCost})=${summary.trafficSubsidy}</b></td></tr>
             ${summary.expenses.length > 0 ? `<tr><td colspan="4">本月申請之其他費用為：</td></tr>${expRows}` : ""}
-            <tr><td colspan="4" style="color:${colors.t1TotalText}; font-size:14pt; font-weight:bold;">${month}月申請總費用為：$${summary.grandTotal}</td></tr>
+            <tr><td colspan="4" style="color:${colors.t1TotalText}; font-size:14pt; font-weight:bold;">${month}月申請總費用為：${escapeHtml(dispGrand)}</td></tr>
             ${extraFooterRow}
           </tfoot>
         </table>
@@ -3365,16 +3871,23 @@
           let bg = "#ffffff";
           let fg = "#111111";
           const lines = [`<b>${cell.month}/${cell.day}</b>`];
+          const hasCustomText = ov.hasCustomText === true || (ov.customText !== undefined && ov.customText !== "");
 
-          if ((ov.customText && ov.customText.trim()) || ov.customBg) {
+          if (hasCustomText || ov.customBg || ov.customFg) {
+            const isFullAerial = info.aerialList.length > 0 && info.examList.length === 0 && info.regions.length === 0;
+            const isFullExam = info.examList.length > 0 && info.regions.length === 0 && info.aerialList.length === 0;
             const hasWork = info.examList.length > 0 || info.aerialList.length > 0 || info.regions.length > 0;
-            bg = ov.customBg || (hasWork ? colors.calWorkBg : meta.isLeave ? colors.calLeaveBg : "#ffffff");
-            fg = ov.customFg || "#111111";
-            if (ov.customText && ov.customText.trim()) {
-              ov.customText.trim().split("\n").forEach((l) => lines.push(escapeHtml(l)));
-            } else {
-              info.regions.forEach((r) => lines.push(escapeHtml(r.label)));
-            }
+            let fbBg = "#ffffff";
+            let fbFg = "#111111";
+            if (isFullAerial) { fbBg = info.aerialList[0].customBg || colors.calAerialBg; fbFg = info.aerialList[0].customFg || colors.calAerialText; }
+            else if (isFullExam) { fbBg = info.examList[0].customBg || colors.calExamBg; fbFg = info.examList[0].customFg || colors.calExamText; }
+            else if (hasWork) fbBg = colors.calWorkBg;
+            else if (meta.isLeave) fbBg = colors.calLeaveBg;
+
+            bg = ov.customBg || fbBg;
+            fg = ov.customFg || fbFg;
+            const bodyLines = hasCustomText ? String(ov.customText || "").split("\n").filter(Boolean) : getAutoTextLinesForT2(info);
+            bodyLines.forEach((l) => lines.push(escapeHtml(l)));
           } else if (info.aerialList.length > 0 && info.examList.length === 0 && info.regions.length === 0) {
             bg = info.aerialList[0].customBg || colors.calAerialBg;
             fg = info.aerialList[0].customFg || colors.calAerialText;
@@ -3386,9 +3899,7 @@
           } else {
             const hasWork = info.examList.length > 0 || info.aerialList.length > 0 || info.regions.length > 0;
             bg = hasWork ? colors.calWorkBg : meta.isLeave ? colors.calLeaveBg : "#ffffff";
-            if (info.examList.length > 0) lines.push("【陪考】");
-            if (info.aerialList.length > 0) lines.push(`【${escapeHtml(info.aerialList[0].shortLocation || "航拍")}】`);
-            info.regions.forEach((r) => lines.push(escapeHtml(r.label)));
+            getAutoTextLinesForT2(info).forEach((l) => lines.push(escapeHtml(l)));
           }
 
           rowsHtml += `<td style="border:1px solid #555; background:${bg}; color:${fg}; text-align:center; vertical-align:top; padding:6px; height:95px; width:115px; font-size:12pt;">${lines.join('<br style="mso-data-placement:same-cell;"/>')}</td>`;
@@ -3400,7 +3911,9 @@
           const lines = [`<b>${cell.month}/${cell.day}</b> ${topTags ? `<span style="color:#c00;">(${escapeHtml(topTags)})</span>` : ""}`];
 
           dayTasks.forEach((t) => {
-            if (t.category === "teaching") {
+            if (t.customT3Text) {
+              t.customT3Text.split("\n").forEach((l) => lines.push(escapeHtml(l)));
+            } else if (t.category === "teaching") {
               lines.push(`${t.startTime}~${t.endTime} [${escapeHtml(t.teachingArea)}]`);
               (t.studentsList || []).forEach((s) => lines.push(`  ${escapeHtml(s.name)} ${escapeHtml(s.detail || "")}`));
             } else if (t.category === "exam") {
@@ -3457,18 +3970,16 @@
 
     $("btnExportT1Png").addEventListener("click", () => {
       const { rocYear, month } = parseYearMonth(currentMonth);
-      const { groups, summary } = getGroupedTrafficDays(currentMonth);
+      const { rowsData, summary } = buildTable1RowsAndSummary(currentMonth);
       const footerOv = (db.tableOverrides && db.tableOverrides.t1Footers && db.tableOverrides.t1Footers[currentMonth]) || {};
       const canvas = window.ReportCanvasExporter.renderTable1Canvas({
         rocYear,
         month,
-        groups,
+        rowsData,
         summary,
         settings: db.settings,
         headers: getEffectiveT1Headers(currentMonth),
-        rowOverrides: (db.tableOverrides && db.tableOverrides.t1Rows) || {},
-        extraFooterNote: footerOv.extraFooterNote || "",
-        formatDateLabel: formatDateSlashWithWeekday
+        footerOv
       });
       window.ReportCanvasExporter.shareOrPreviewCanvas(
         canvas,
@@ -3485,6 +3996,7 @@
         dayMeta: db.dayMeta,
         monthTasks: getMonthTasks(currentMonth),
         getTable2DayItems,
+        getAutoTextLinesForT2,
         colors: db.settings.colors || DEFAULT_COLORS,
         cellOverrides: (db.tableOverrides && db.tableOverrides.t2Cells) || {}
       });
