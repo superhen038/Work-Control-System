@@ -13,10 +13,10 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="format-detection" content="telephone=no" />
 
-  <link rel="manifest" href="./manifest.json?v=1.9.1" />
+  <link rel="manifest" href="./manifest.json?v=1.9.2" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.9.1" />
+  <link rel="stylesheet" href="./styles.css?v=1.9.2" />
 </head>
 <body>
   <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
@@ -41,7 +41,7 @@
           <img src="./icon-192.png" alt="C.執勤員管制" />
         </div>
         <div>
-          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.9.1</span></h1>
+          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.9.2</span></h1>
           <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆 ・ 表4 工時統計</p>
           <div class="creator-tag-mobile" style="margin-top:1px;">© 由 宮驍衛 製作</div>
         </div>
@@ -1155,7 +1155,7 @@
         <!-- 4. 系統版本與版權宣告資訊 -->
         <div class="card" style="grid-column: 1 / -1; text-align:center; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
           <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:4px;">
-            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.9.1</span>
+            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.9.2</span>
           </div>
           <div style="font-size:0.9rem; font-weight:700; color:#334155; margin-bottom:10px;">
             版權宣告：© 2026 由 <strong>宮驍衛</strong> 製作 ｜ All Rights Reserved. 版權所有
@@ -1172,7 +1172,7 @@
   <footer class="app-footer">
     <div class="app-footer-inner">
       <div>
-        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.9.1</strong>
+        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.9.2</strong>
       </div>
       <div>
         © 2026 <span class="copyright-highlight">由 宮驍衛 製作</span> ｜ 版權所有 All Rights Reserved.
@@ -1348,68 +1348,119 @@
       <input type="hidden" id="cellCustomTable" value="" />
       <input type="hidden" id="cellCustomKey" value="" />
 
-      <!-- [A] 表2 單格三區塊（上午 / 下午）文字與顏色編輯 -->
+      <!-- [A] 表2 單格三區塊（日期 / 上午 / 下午）各自獨立文字、底色與字色編輯 -->
       <div id="cellEditT2Box" style="display:none;">
         <div style="display:flex; gap:8px; margin-bottom:12px;">
           <button type="button" class="btn btn-secondary btn-sm" id="btnT2QuickToggleLeave" style="flex:1;">🌿 切換休假日狀態</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btnT2JumpAddTask" style="flex:1;">➕ 新增此日任務</button>
         </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="inputT2AmText">☀️ 上午區塊文字 (第2格)</label>
+
+        <!-- 第1格：日期區塊 -->
+        <div class="form-section" style="padding:10px 12px; margin-bottom:10px;">
+          <div class="form-section-title" style="margin-bottom:8px;">📅 第1格：日期區塊（底色 ＆ 文字顏色）</div>
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>🎨 日期底色</label>
+              <div class="color-current-bar">
+                <input type="color" id="inputT2DateBg" value="#f7d0b3" />
+                <span id="badgeT2DateBgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">跟隨整格</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2DateBg" style="padding:2px 6px;">預設</button>
+              </div>
+              <div class="swatch-palette" id="swatchesT2DateBg"></div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>🖋️ 日期文字色</label>
+              <div class="color-current-bar">
+                <input type="color" id="inputT2DateFg" value="#111827" />
+                <span id="badgeT2DateFgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">自動</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2DateFg" style="padding:2px 6px;">預設</button>
+              </div>
+              <div class="swatch-palette" id="swatchesT2DateFg"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 第2格：上午區塊 -->
+        <div class="form-section" style="padding:10px 12px; margin-bottom:10px;">
+          <div class="form-section-title" style="margin-bottom:8px;">☀️ 第2格：上午區塊（文字、底色 ＆ 文字顏色）</div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="inputT2AmText">上午顯示文字</label>
             <input type="text" id="inputT2AmText" class="form-control" placeholder="例如：中彰、陪考 (留空則無上午)" />
           </div>
-          <div class="form-group">
-            <label for="inputT2PmText">🌤️ 下午區塊文字 (第3格)</label>
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>🎨 上午底色</label>
+              <div class="color-current-bar">
+                <input type="color" id="inputT2AmBg" value="#7b2f9e" />
+                <span id="badgeT2AmBgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">跟隨整格</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2AmBg" style="padding:2px 6px;">預設</button>
+              </div>
+              <div class="swatch-palette" id="swatchesT2AmBg"></div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>🖋️ 上午文字色</label>
+              <div class="color-current-bar">
+                <input type="color" id="inputT2AmFg" value="#111827" />
+                <span id="badgeT2AmFgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">自動</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2AmFg" style="padding:2px 6px;">預設</button>
+              </div>
+              <div class="swatch-palette" id="swatchesT2AmFg"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 第3格：下午區塊 -->
+        <div class="form-section" style="padding:10px 12px; margin-bottom:10px;">
+          <div class="form-section-title" style="margin-bottom:8px;">🌤️ 第3格：下午區塊（文字、底色 ＆ 文字顏色）</div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="inputT2PmText">下午顯示文字</label>
             <input type="text" id="inputT2PmText" class="form-control" placeholder="例如：南屯、中彰 (留空則無下午)" />
           </div>
-        </div>
-        <div class="form-group">
-          <label>📅 日期區塊底色 (第1格，選填)</label>
-          <div class="color-current-bar">
-            <input type="color" id="inputT2DateBg" value="#f7d0b3" />
-            <span id="badgeT2DateBgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">跟隨整格</span>
-            <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2DateBg" style="padding:2px 6px;">預設</button>
-          </div>
-          <div class="swatch-palette" id="swatchesT2DateBg"></div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>☀️ 上午區塊底色 (第2格，選填)</label>
-            <div class="color-current-bar">
-              <input type="color" id="inputT2AmBg" value="#7b2f9e" />
-              <span id="badgeT2AmBgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">跟隨整格</span>
-              <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2AmBg" style="padding:2px 6px;">預設</button>
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>🎨 下午底色</label>
+              <div class="color-current-bar">
+                <input type="color" id="inputT2PmBg" value="#f7d0b3" />
+                <span id="badgeT2PmBgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">跟隨整格</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2PmBg" style="padding:2px 6px;">預設</button>
+              </div>
+              <div class="swatch-palette" id="swatchesT2PmBg"></div>
             </div>
-            <div class="swatch-palette" id="swatchesT2AmBg"></div>
-          </div>
-          <div class="form-group">
-            <label>🌤️ 下午區塊底色 (第3格，選填)</label>
-            <div class="color-current-bar">
-              <input type="color" id="inputT2PmBg" value="#f7d0b3" />
-              <span id="badgeT2PmBgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">跟隨整格</span>
-              <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2PmBg" style="padding:2px 6px;">預設</button>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>🖋️ 下午文字色</label>
+              <div class="color-current-bar">
+                <input type="color" id="inputT2PmFg" value="#111827" />
+                <span id="badgeT2PmFgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">自動</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2PmFg" style="padding:2px 6px;">預設</button>
+              </div>
+              <div class="swatch-palette" id="swatchesT2PmFg"></div>
             </div>
-            <div class="swatch-palette" id="swatchesT2PmBg"></div>
           </div>
         </div>
-        <div class="form-group">
-          <label>🎨 整格基礎底色（點選圓點或自選色盤立即套用）</label>
-          <div class="color-current-bar">
-            <input type="color" id="inputT2CellBg" value="#c6dfb8" />
-            <span id="badgeT2BgState" style="font-size:0.81rem; font-weight:700; color:#475569; flex:1;">使用系統預設底色</span>
-            <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2Bg" style="padding:3px 8px;">預設色</button>
+
+        <!-- 整格預設底色與字色（批次套用用） -->
+        <div class="form-section" style="padding:10px 12px; margin-bottom:0;">
+          <div class="form-section-title" style="margin-bottom:8px;">🎨 整格統一底色 ＆ 預設字色（選填）</div>
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>整格基礎底色</label>
+              <div class="color-current-bar">
+                <input type="color" id="inputT2CellBg" value="#c6dfb8" />
+                <span id="badgeT2BgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">系統預設</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2Bg" style="padding:2px 6px;">預設</button>
+              </div>
+              <div class="swatch-palette" id="swatchesT2Bg"></div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>整格預設字色</label>
+              <div class="color-current-bar">
+                <input type="color" id="inputT2CellFg" value="#111827" />
+                <span id="badgeT2FgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">系統預設</span>
+                <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2Fg" style="padding:2px 6px;">預設</button>
+              </div>
+              <div class="swatch-palette" id="swatchesT2Fg"></div>
+            </div>
           </div>
-          <div class="swatch-palette" id="swatchesT2Bg"></div>
-        </div>
-        <div class="form-group">
-          <label>🖋️ 此格文字顏色</label>
-          <div class="color-current-bar">
-            <input type="color" id="inputT2CellFg" value="#111827" />
-            <span id="badgeT2FgState" style="font-size:0.81rem; font-weight:700; color:#475569; flex:1;">使用系統預設字色</span>
-            <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2Fg" style="padding:3px 8px;">預設字色</button>
-          </div>
-          <div class="swatch-palette" id="swatchesT2Fg"></div>
         </div>
       </div>
 
@@ -1593,8 +1644,8 @@
   <!-- 訊息提示 Toast -->
   <div class="toast-box" id="toastBox"></div>
 
-  <script src="./data.js?v=1.9.1"></script>
-  <script src="./canvas-export.js?v=1.9.1"></script>
-  <script src="./app.js?v=1.9.1"></script>
+  <script src="./data.js?v=1.9.2"></script>
+  <script src="./canvas-export.js?v=1.9.2"></script>
+  <script src="./app.js?v=1.9.2"></script>
 </body>
 </html>

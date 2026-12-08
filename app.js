@@ -1,12 +1,12 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.1)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.2)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.9.1";
+  const APP_VERSION = "1.9.2";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -36,8 +36,11 @@
     activeBg: "",
     activeFg: "",
     dateBg: "",
+    dateFg: "",
     amBg: "",
+    amFg: "",
     pmBg: "",
+    pmFg: "",
     extraBg: ""
   };
 
@@ -2625,8 +2628,11 @@
       activeBg: "",
       activeFg: "",
       dateBg: "",
+      dateFg: "",
       amBg: "",
+      amFg: "",
       pmBg: "",
+      pmFg: "",
       extraBg: "#ffffff"
     };
 
@@ -2642,8 +2648,11 @@
       modalState.activeBg = ov.customBg || "";
       modalState.activeFg = ov.customFg || "";
       modalState.dateBg = ov.dateBg || "";
+      modalState.dateFg = ov.dateFg || "";
       modalState.amBg = ov.amBg || "";
+      modalState.amFg = ov.amFg || "";
       modalState.pmBg = ov.pmBg || "";
+      modalState.pmFg = ov.pmFg || "";
 
       // 向下相容舊版 customText
       let curAmText = ov.hasCustomSlots ? (ov.amText || "") : autoSlot.amText;
@@ -2660,14 +2669,23 @@
       $("inputT2PmText").value = curPmText;
 
       const syncT2ColorUi = () => {
+        // 第1格：日期底色與字色
         $("inputT2DateBg").value = modalState.dateBg || db.settings.colors.calWorkBg || "#f7d0b3";
         $("badgeT2DateBgState").textContent = modalState.dateBg ? modalState.dateBg : "跟隨整格";
         $("badgeT2DateBgState").style.color = modalState.dateBg ? "#0f62fe" : "#475569";
-        renderSwatchDots("swatchesT2DateBg", BG_SWATCH_PALETTE, modalState.dateBg, (hex) => {
+        renderSwatchDots("swatchesT2DateBg", BG_SWATCH_PALETTE.slice(0, 8), modalState.dateBg, (hex) => {
           modalState.dateBg = hex;
           syncT2ColorUi();
         });
+        $("inputT2DateFg").value = modalState.dateFg || "#111827";
+        $("badgeT2DateFgState").textContent = modalState.dateFg ? modalState.dateFg : "自動";
+        $("badgeT2DateFgState").style.color = modalState.dateFg ? "#0f62fe" : "#475569";
+        renderSwatchDots("swatchesT2DateFg", FG_SWATCH_PALETTE, modalState.dateFg, (hex) => {
+          modalState.dateFg = hex;
+          syncT2ColorUi();
+        });
 
+        // 第2格：上午底色與字色
         $("inputT2AmBg").value = modalState.amBg || db.settings.colors.calExamBg || "#7030a0";
         $("badgeT2AmBgState").textContent = modalState.amBg ? modalState.amBg : "跟隨整格";
         $("badgeT2AmBgState").style.color = modalState.amBg ? "#0f62fe" : "#475569";
@@ -2675,7 +2693,15 @@
           modalState.amBg = hex;
           syncT2ColorUi();
         });
+        $("inputT2AmFg").value = modalState.amFg || "#111827";
+        $("badgeT2AmFgState").textContent = modalState.amFg ? modalState.amFg : "自動";
+        $("badgeT2AmFgState").style.color = modalState.amFg ? "#0f62fe" : "#475569";
+        renderSwatchDots("swatchesT2AmFg", FG_SWATCH_PALETTE, modalState.amFg, (hex) => {
+          modalState.amFg = hex;
+          syncT2ColorUi();
+        });
 
+        // 第3格：下午底色與字色
         $("inputT2PmBg").value = modalState.pmBg || db.settings.colors.calWorkBg || "#f7d0b3";
         $("badgeT2PmBgState").textContent = modalState.pmBg ? modalState.pmBg : "跟隨整格";
         $("badgeT2PmBgState").style.color = modalState.pmBg ? "#0f62fe" : "#475569";
@@ -2683,18 +2709,26 @@
           modalState.pmBg = hex;
           syncT2ColorUi();
         });
+        $("inputT2PmFg").value = modalState.pmFg || "#111827";
+        $("badgeT2PmFgState").textContent = modalState.pmFg ? modalState.pmFg : "自動";
+        $("badgeT2PmFgState").style.color = modalState.pmFg ? "#0f62fe" : "#475569";
+        renderSwatchDots("swatchesT2PmFg", FG_SWATCH_PALETTE, modalState.pmFg, (hex) => {
+          modalState.pmFg = hex;
+          syncT2ColorUi();
+        });
 
+        // 整格基礎底色與預設字色
         $("inputT2CellBg").value = modalState.activeBg || db.settings.colors.calLeaveBg || "#c6dfb8";
-        $("badgeT2BgState").textContent = modalState.activeBg ? `已選底色 ${modalState.activeBg}` : "使用系統預設底色";
+        $("badgeT2BgState").textContent = modalState.activeBg ? modalState.activeBg : "系統預設";
         $("badgeT2BgState").style.color = modalState.activeBg ? "#0f62fe" : "#475569";
-        renderSwatchDots("swatchesT2Bg", BG_SWATCH_PALETTE, modalState.activeBg, (hex) => {
+        renderSwatchDots("swatchesT2Bg", BG_SWATCH_PALETTE.slice(0, 8), modalState.activeBg, (hex) => {
           modalState.activeBg = hex;
           if (!modalState.activeFg) modalState.activeFg = getContrastTextColor(hex);
           syncT2ColorUi();
         });
 
         $("inputT2CellFg").value = modalState.activeFg || "#111827";
-        $("badgeT2FgState").textContent = modalState.activeFg ? `已選字色 ${modalState.activeFg}` : "使用系統預設字色";
+        $("badgeT2FgState").textContent = modalState.activeFg ? modalState.activeFg : "系統預設";
         $("badgeT2FgState").style.color = modalState.activeFg ? "#0f62fe" : "#475569";
         renderSwatchDots("swatchesT2Fg", FG_SWATCH_PALETTE, modalState.activeFg, (hex) => {
           modalState.activeFg = hex;
@@ -2704,10 +2738,16 @@
       syncT2ColorUi();
       $("inputT2DateBg").oninput = (e) => { modalState.dateBg = e.target.value; syncT2ColorUi(); };
       $("btnClearT2DateBg").onclick = () => { modalState.dateBg = ""; syncT2ColorUi(); };
+      $("inputT2DateFg").oninput = (e) => { modalState.dateFg = e.target.value; syncT2ColorUi(); };
+      $("btnClearT2DateFg").onclick = () => { modalState.dateFg = ""; syncT2ColorUi(); };
       $("inputT2AmBg").oninput = (e) => { modalState.amBg = e.target.value; syncT2ColorUi(); };
-      $("inputT2PmBg").oninput = (e) => { modalState.pmBg = e.target.value; syncT2ColorUi(); };
       $("btnClearT2AmBg").onclick = () => { modalState.amBg = ""; syncT2ColorUi(); };
+      $("inputT2AmFg").oninput = (e) => { modalState.amFg = e.target.value; syncT2ColorUi(); };
+      $("btnClearT2AmFg").onclick = () => { modalState.amFg = ""; syncT2ColorUi(); };
+      $("inputT2PmBg").oninput = (e) => { modalState.pmBg = e.target.value; syncT2ColorUi(); };
       $("btnClearT2PmBg").onclick = () => { modalState.pmBg = ""; syncT2ColorUi(); };
+      $("inputT2PmFg").oninput = (e) => { modalState.pmFg = e.target.value; syncT2ColorUi(); };
+      $("btnClearT2PmFg").onclick = () => { modalState.pmFg = ""; syncT2ColorUi(); };
       $("inputT2CellBg").oninput = (e) => { modalState.activeBg = e.target.value; syncT2ColorUi(); };
       $("inputT2CellFg").oninput = (e) => { modalState.activeFg = e.target.value; syncT2ColorUi(); };
       $("btnClearT2Bg").onclick = () => { modalState.activeBg = ""; syncT2ColorUi(); };
@@ -2941,7 +2981,11 @@
         const prevOv = db.tableOverrides.t2Cells[itemKey] || {};
         const keepCustomSlots = slotsChanged || Boolean(prevOv.hasCustomSlots);
 
-        if (!keepCustomSlots && !modalState.activeBg && !modalState.activeFg && !modalState.dateBg && !modalState.amBg && !modalState.pmBg) {
+        const hasAnyT2Override = keepCustomSlots || modalState.activeBg || modalState.activeFg
+          || modalState.dateBg || modalState.dateFg
+          || modalState.amBg || modalState.amFg
+          || modalState.pmBg || modalState.pmFg;
+        if (!hasAnyT2Override) {
           delete db.tableOverrides.t2Cells[itemKey];
         } else {
           db.tableOverrides.t2Cells[itemKey] = {
@@ -2949,8 +2993,11 @@
             amText: keepCustomSlots ? amText : "",
             pmText: keepCustomSlots ? pmText : "",
             dateBg: modalState.dateBg,
+            dateFg: modalState.dateFg,
             amBg: modalState.amBg,
+            amFg: modalState.amFg,
             pmBg: modalState.pmBg,
+            pmFg: modalState.pmFg,
             customBg: modalState.activeBg,
             customFg: modalState.activeFg
           };
@@ -4072,6 +4119,13 @@
       baseBg = o.customBg;
       amBannerBg = "";
     }
+    if (o.customFg) {
+      dateFg = o.customFg;
+      amFg = o.customFg;
+      pmFg = o.customFg;
+      amIsBlue = false;
+      pmIsBlue = false;
+    }
     if (o.dateBg) {
       dateBg = o.dateBg;
       dateFg = o.customFg || getContrastTextColor(o.dateBg);
@@ -4085,11 +4139,16 @@
       pmBg = o.pmBg;
       pmFg = o.customFg || getContrastTextColor(o.pmBg);
     }
-    if (o.customFg) {
-      dateFg = o.customFg;
-      amFg = o.customFg;
-      pmFg = o.customFg;
+    // 三格獨立字色優先權最高，可各自覆寫日期 / 上午 / 下午的文字顏色
+    if (o.dateFg) {
+      dateFg = o.dateFg;
+    }
+    if (o.amFg) {
+      amFg = o.amFg;
       amIsBlue = false;
+    }
+    if (o.pmFg) {
+      pmFg = o.pmFg;
       pmIsBlue = false;
     }
 
@@ -5934,10 +5993,12 @@
         if (!isTable3) {
           const ov = t2Ovs[cell.dateStr] || {};
           const slot = getTable2DaySlots(dayTasks, meta, ov);
+          const amColor = slot.amFg || (slot.amIsBlue ? colors.t2BlueText : colors.t2NormalText);
+          const pmColor = slot.pmFg || (slot.pmIsBlue ? colors.t2BlueText : colors.t2NormalText);
           const lines = [
-            `<b>${cell.month}/${cell.day}</b>`,
-            slot.amText ? escapeHtml(slot.amText) : "&nbsp;",
-            slot.pmText ? escapeHtml(slot.pmText) : "&nbsp;"
+            `<b style="color:${slot.dateFg || "#111111"};">${cell.month}/${cell.day}</b>`,
+            slot.amText ? `<span style="color:${amColor};">${escapeHtml(slot.amText)}</span>` : "&nbsp;",
+            slot.pmText ? `<span style="color:${pmColor};">${escapeHtml(slot.pmText)}</span>` : "&nbsp;"
           ];
           const bg = slot.dateBg || slot.amBannerBg || slot.baseBg || "#ffffff";
           const fg = slot.dateFg || "#111111";
