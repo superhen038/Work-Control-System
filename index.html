@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <title>無人機工作派遣與休假管制系統</title>
+  <title>C.執勤員的工作派遣與休假管制系統</title>
 
   <!-- iPhone 15 Pro / iOS 主畫面獨立 Web App (PWA) 專屬設定 -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="派遣管制" />
+  <meta name="apple-mobile-web-app-title" content="C.執勤員管制" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="format-detection" content="telephone=no" />
 
-  <link rel="manifest" href="./manifest.json?v=1.3.0" />
+  <link rel="manifest" href="./manifest.json?v=1.4.2" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.3.0" />
+  <link rel="stylesheet" href="./styles.css?v=1.4.2" />
 </head>
 <body>
   <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
@@ -38,17 +38,18 @@
     <div class="header-inner">
       <div class="brand-box">
         <div class="brand-icon">
-          <img src="./icon-192.png" alt="派遣管制" />
+          <img src="./icon-192.png" alt="C.執勤員管制" />
         </div>
         <div>
-          <h1 class="brand-title">無人機派遣與休假管制 <span class="version-pill">v1.3.0</span></h1>
+          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.4.2</span></h1>
           <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆</p>
           <div class="creator-tag-mobile" style="margin-top:1px;">© 由 宮驍衛 製作</div>
         </div>
       </div>
 
-      <!-- 快捷範例切換、一鍵清除範例與備份操作 -->
+      <!-- 快捷範例切換、回復上一步、一鍵清除範例與備份操作 -->
       <div class="header-actions">
+        <button type="button" class="btn btn-sm btn-undo" id="btnUndoHeader" data-undo-action="1" disabled title="回復上一個編輯或刪除動作 (Ctrl+Z)">↩ 回復上一步</button>
         <button type="button" class="btn btn-sm btn-ghost-light" id="btnJumpOct" title="檢視115年10月(表2/表3範例)">10月範例</button>
         <button type="button" class="btn btn-sm btn-ghost-light" id="btnJumpNov" title="檢視115年11月(表1範例)">11月範例</button>
         <button type="button" class="btn btn-sm btn-clear-demo" id="btnQuickClearDemo" title="一鍵清除範例資料，開始正式輸入">🧹 清除範例</button>
@@ -135,30 +136,33 @@
         <div class="card" id="entryFormCard">
           <div class="card-header">
             <h2 class="card-title" id="formCardTitle">➕ 新增工作派遣 / 休假登錄</h2>
-            <button type="button" class="btn btn-sm btn-secondary" id="btnResetForm" style="display:none;">↩ 取消編輯</button>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" class="btn btn-sm btn-secondary" id="btnQuickEditCatIcons" title="自訂五大分類的顯示符號">🎭 改符號</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="btnResetForm" style="display:none;">↩ 取消編輯</button>
+            </div>
           </div>
 
-          <!-- 五大類別切換器 -->
+          <!-- 五大類別切換器 (符號可於設定自由自訂) -->
           <div class="category-selector" id="categorySelector">
             <button type="button" class="cat-btn" data-cat="aerial">
-              <span class="cat-emoji">🚁</span>
+              <span class="cat-emoji" data-cat-icon="aerial">🚁</span>
               <span>1.航拍</span>
             </button>
             <button type="button" class="cat-btn active" data-cat="teaching">
-              <span class="cat-emoji">🎓</span>
+              <span class="cat-emoji" data-cat-icon="teaching">🎓</span>
               <span>2.教學</span>
             </button>
             <button type="button" class="cat-btn" data-cat="exam">
-              <span class="cat-emoji">🏅</span>
+              <span class="cat-emoji" data-cat-icon="exam">🏅</span>
               <span>3.陪考</span>
             </button>
             <button type="button" class="cat-btn" data-cat="other">
-              <span class="cat-emoji">📋</span>
+              <span class="cat-emoji" data-cat-icon="other">📋</span>
               <span>4.其他</span>
             </button>
             <button type="button" class="cat-btn" data-cat="leave">
-              <span class="cat-emoji">🌿</span>
-              <span>休假</span>
+              <span class="cat-emoji" data-cat-icon="leave">🌿</span>
+              <span>5.休假</span>
             </button>
           </div>
 
@@ -191,7 +195,7 @@
 
             <!-- 1. 航拍類專屬欄位 (案名改為可按 Enter 換下一行的多行輸入框！) -->
             <div class="form-section" id="secAerial" style="display:none;">
-              <div class="form-section-title">🚁 航拍任務資訊</div>
+              <div class="form-section-title"><span data-cat-icon="aerial">🚁</span> 航拍任務資訊</div>
               <div class="form-group">
                 <label for="aerialProjectName">案名 / 任務內容 *（可按 Enter 換下一行輸入多行資訊）</label>
                 <textarea id="aerialProjectName" class="form-control" rows="3" placeholder="例如：新竹坡頭漁港航拍&#10;(按 Enter 可換下一行補充地點或任務細節，填完請按最下方「確定新增登錄」)"></textarea>
@@ -215,7 +219,7 @@
             <!-- 2. 教學類專屬欄位 -->
             <div class="form-section" id="secTeaching">
               <div class="form-section-title">
-                <span>🎓 教學區域與學員資訊</span>
+                <span><span data-cat-icon="teaching">🎓</span> 教學區域與學員資訊</span>
               </div>
               <div class="form-row-3">
                 <div class="form-group">
@@ -234,9 +238,11 @@
                 <div class="form-group">
                   <label for="teachingCardColor">表3色塊底色</label>
                   <select id="teachingCardColor" class="form-control">
-                    <option value="blue">色塊1 (中彰預設藍)</option>
-                    <option value="yellow">色塊2 (麻糍埔預設黃)</option>
-                    <option value="pink">色塊3 (特殊粉紅)</option>
+                    <option value="blue">色塊1</option>
+                    <option value="yellow">色塊2</option>
+                    <option value="pink">色塊3</option>
+                    <option value="green">色塊4</option>
+                    <option value="purple">色塊5</option>
                   </select>
                 </div>
               </div>
@@ -247,6 +253,15 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
                   <label style="margin:0;">學員姓名、班別與進度 *</label>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnAddTeachStudent">+ 同堂加人</button>
+                </div>
+                <div class="student-quick-bar" id="teachingStudentQuickBar">
+                  <div class="student-quick-head">
+                    <span>⚡ 快速預帶曾輸入過的學員（點選自動填入姓名與班別）</span>
+                    <select id="selQuickTeachStudent" class="form-control" style="width:auto; min-height:30px; padding:2px 8px; font-size:0.8rem;">
+                      <option value="">▾ 從歷史名單快選...</option>
+                    </select>
+                  </div>
+                  <div class="quick-chips" id="teachingStudentChips"></div>
                 </div>
                 <div class="sub-rows-list" id="teachingStudentsContainer"></div>
               </div>
@@ -263,7 +278,7 @@
 
             <!-- 3. 陪考類專屬欄位 -->
             <div class="form-section" id="secExam" style="display:none;">
-              <div class="form-section-title">🏅 陪考資訊與考生名單</div>
+              <div class="form-section-title"><span data-cat-icon="exam">🏅</span> 陪考資訊與考生名單</div>
               <div class="form-row">
                 <div class="form-group">
                   <label for="examVenue">考場地點</label>
@@ -276,16 +291,29 @@
               </div>
               <div class="form-group">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
-                  <label style="margin:0;">陪考學員姓名、班別與級別 *</label>
+                  <label style="margin:0;">陪考學員姓名、班別、報考級別與飛航模式 *</label>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnAddExaminee">+ 同場加人</button>
                 </div>
+                <div class="student-quick-bar" id="examStudentQuickBar">
+                  <div class="student-quick-head">
+                    <span>⚡ 快速預帶曾輸入過的學員</span>
+                    <select id="selQuickExamStudent" class="form-control" style="width:auto; min-height:30px; padding:2px 8px; font-size:0.8rem;">
+                      <option value="">▾ 從歷史名單快選...</option>
+                    </select>
+                  </div>
+                  <div class="quick-chips" id="examStudentChips"></div>
+                </div>
                 <div class="sub-rows-list" id="examStudentsContainer"></div>
+              </div>
+              <div class="exam-preview-box" id="examT3PreviewBox">
+                <div class="exam-preview-label">👀 表3 陪考色塊即時預覽（儲存後表3會完整照此顯示）</div>
+                <div id="examT3PreviewContent"></div>
               </div>
             </div>
 
             <!-- 4. 其他類專屬欄位 -->
             <div class="form-section" id="secOther" style="display:none;">
-              <div class="form-section-title">📋 其他工作 / 會議 / 維修事項</div>
+              <div class="form-section-title"><span data-cat-icon="other">📋</span> 其他工作 / 會議 / 維修事項</div>
               <div class="form-group">
                 <label for="otherTitle">項目名稱 / 事由 *（可按 Enter 換行）</label>
                 <textarea id="otherTitle" class="form-control" rows="2" placeholder="如：追蹤進度會議、佳馨更換六軸鏡頭"></textarea>
@@ -495,11 +523,11 @@
           <div class="filter-bar">
             <div class="filter-pills" id="listFilterPills">
               <button type="button" class="filter-pill active" data-filter="all">全部</button>
-              <button type="button" class="filter-pill" data-filter="aerial">🚁 航拍</button>
-              <button type="button" class="filter-pill" data-filter="teaching">🎓 教學</button>
-              <button type="button" class="filter-pill" data-filter="exam">🏅 陪考</button>
-              <button type="button" class="filter-pill" data-filter="other">📋 其他</button>
-              <button type="button" class="filter-pill" data-filter="leave">🌿 休假</button>
+              <button type="button" class="filter-pill" data-filter="aerial"><span data-cat-icon="aerial">🚁</span> 航拍</button>
+              <button type="button" class="filter-pill" data-filter="teaching"><span data-cat-icon="teaching">🎓</span> 教學</button>
+              <button type="button" class="filter-pill" data-filter="exam"><span data-cat-icon="exam">🏅</span> 陪考</button>
+              <button type="button" class="filter-pill" data-filter="other"><span data-cat-icon="other">📋</span> 其他</button>
+              <button type="button" class="filter-pill" data-filter="leave"><span data-cat-icon="leave">🌿</span> 休假</button>
             </div>
             <input type="search" id="searchKeyword" class="form-control" style="max-width:220px;" placeholder="搜尋學員、案名、地點..." />
           </div>
@@ -525,6 +553,7 @@
             <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
             <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
           </div>
+          <button type="button" class="btn btn-sm btn-undo" id="btnUndoT1" data-undo-action="1" disabled title="回復上一個編輯動作">↩ 回復</button>
           <button type="button" class="btn btn-sm btn-secondary" data-open-header-edit="t1">✏️ 修改表頭</button>
           <button type="button" class="btn btn-sm btn-secondary" data-open-color-modal="t1">🎨 自訂顏色</button>
           <button type="button" class="btn btn-sm btn-secondary" id="btnAddT1CustomRow">➕ 新增表1列</button>
@@ -579,7 +608,7 @@
             <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-aerial-bg);"></span>航拍</span>
           </div>
           <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
-            💡 點擊上方「表頭標題」可改表頭；點擊月曆「任一日期格」可切換休假或自訂該格文字與底色！
+            💡 每格固定分為「日期 / 上午 / 下午」三區塊對齊！點擊任一格可分別編輯上午、下午文字與底色，誤改可按「↩ 回復」。
           </div>
         </div>
         <div class="report-toolbar-actions">
@@ -587,6 +616,7 @@
             <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
             <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
           </div>
+          <button type="button" class="btn btn-sm btn-undo" id="btnUndoT2" data-undo-action="1" disabled title="回復上一個編輯動作">↩ 回復</button>
           <button type="button" class="btn btn-sm btn-secondary" data-open-header-edit="t2">✏️ 修改表頭</button>
           <button type="button" class="btn btn-sm btn-secondary" data-open-color-modal="t2">🎨 自訂顏色</button>
           <button type="button" class="btn btn-sm btn-primary" id="btnExportT2Png">📤 分享圖片/存相簿</button>
@@ -615,7 +645,7 @@
             <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-leave-bg);"></span>休假</span>
           </div>
           <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
-            💡 點擊「表頭標題」可改表頭；點「任務色塊」可編輯內容與顏色；點「日期列」可自訂該格內容、底色或新增任務！
+            💡 點「任務色塊」可直接改字、改色或<strong>複製到其他日期</strong>；點「日期列」可複製整日任務、切換休假或新增任務！
           </div>
         </div>
         <div class="report-toolbar-actions">
@@ -623,6 +653,7 @@
             <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
             <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
           </div>
+          <button type="button" class="btn btn-sm btn-undo" id="btnUndoT3" data-undo-action="1" disabled title="回復上一個編輯動作">↩ 回復</button>
           <button type="button" class="btn btn-sm btn-secondary" data-open-header-edit="t3">✏️ 修改表頭</button>
           <button type="button" class="btn btn-sm btn-secondary" data-open-color-modal="t3">🎨 自訂顏色</button>
           <button type="button" class="btn btn-sm btn-primary" id="btnExportT3Png">📤 分享圖片/存相簿</button>
@@ -789,12 +820,14 @@
           </div>
         </div>
 
-        <!-- 3. 學員名冊與詳細資料管理 -->
-        <div class="card" style="grid-column: 1 / -1;">
+        <!-- 3. 學員名冊與詳細資料管理 (支援新增、編輯、刪除) -->
+        <div class="card" id="studentDirCard" style="grid-column: 1 / -1;">
           <div class="card-header">
-            <h2 class="card-title">👥 學員名冊與詳細資料建檔</h2>
+            <h2 class="card-title" id="studentFormCardTitle">👥 學員名冊與詳細資料建檔</h2>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnCancelEditStudent" style="display:none;">↩ 取消編輯</button>
           </div>
           <div class="form-section">
+            <input type="hidden" id="editStudentId" value="" />
             <div class="form-row-3">
               <div class="form-group">
                 <label>學員姓名 *</label>
@@ -829,10 +862,107 @@
           </div>
         </div>
 
+        <!-- 3.5 陪考報考級別與顯示客製化設定 -->
+        <div class="card" style="grid-column: 1 / -1;">
+          <div class="card-header">
+            <h2 class="card-title">🏅 陪考報考級別與表3顯示設定</h2>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnResetExamLevels">↺ 恢復預設級別</button>
+          </div>
+          <p style="font-size:0.82rem; color:var(--text-muted); margin-top:0;">
+            可自由新增或移除「3.陪考」下拉選單裡的<strong>報考級別</strong>選項（飛航模式預設提供「定位模式」與「姿態模式」）。
+          </p>
+          <div class="form-row" style="align-items:end; margin-bottom:10px;">
+            <div class="form-group">
+              <label for="newExamLevelInput">新增自訂報考級別</label>
+              <div style="display:flex; gap:8px;">
+                <input type="text" id="newExamLevelInput" class="form-control" placeholder="例如：Ia、Ib、G1.2.3、高級專業..." />
+                <button type="button" class="btn btn-primary" id="btnAddExamLevel">+ 新增級別</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="setExamClassDisplayMode">表3陪考班別顯示方式</label>
+              <select id="setExamClassDisplayMode" class="form-control">
+                <option value="full">完整班別名稱（如：1V1班、團體班、1V1eco班）</option>
+                <option value="short">精簡縮寫（如：1v1、團課、1v1eco）</option>
+              </select>
+            </div>
+          </div>
+          <div class="quick-chips" id="examLevelsTags"></div>
+        </div>
+
+        <!-- 3.6 自訂五大分類符號 (1.航拍 ~ 5.休假) -->
+        <div class="card" id="catIconsCard" style="grid-column: 1 / -1;">
+          <div class="card-header">
+            <h2 class="card-title">🎭 自訂分類符號（1.航拍 ～ 5.休假）</h2>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnResetCatIcons">↺ 恢復預設符號</button>
+          </div>
+          <p style="font-size:0.82rem; color:var(--text-muted); margin-top:0;">
+            可直接用手機鍵盤輸入任意表情符號（Emoji）或文字，或點下方常用圖示一鍵替換，立即同步至登錄按鈕、統計卡與篩選列！
+          </p>
+          <div class="cat-icons-editor-grid">
+            <div class="cat-icon-edit-item">
+              <label for="catIconAerial">1.航拍 符號</label>
+              <input type="text" id="catIconAerial" class="form-control cat-icon-input" maxlength="6" />
+              <div class="quick-chips" data-icon-picks="aerial">
+                <button type="button" class="chip-btn" data-pick-icon="🚁">🚁</button>
+                <button type="button" class="chip-btn" data-pick-icon="🛸">🛸</button>
+                <button type="button" class="chip-btn" data-pick-icon="✈️">✈️</button>
+                <button type="button" class="chip-btn" data-pick-icon="📷">📷</button>
+                <button type="button" class="chip-btn" data-pick-icon="🎥">🎥</button>
+              </div>
+            </div>
+            <div class="cat-icon-edit-item">
+              <label for="catIconTeaching">2.教學 符號</label>
+              <input type="text" id="catIconTeaching" class="form-control cat-icon-input" maxlength="6" />
+              <div class="quick-chips" data-icon-picks="teaching">
+                <button type="button" class="chip-btn" data-pick-icon="🎓">🎓</button>
+                <button type="button" class="chip-btn" data-pick-icon="🛩️">🛩️</button>
+                <button type="button" class="chip-btn" data-pick-icon="📘">📘</button>
+                <button type="button" class="chip-btn" data-pick-icon="✏️">✏️</button>
+                <button type="button" class="chip-btn" data-pick-icon="👨‍🏫">👨‍🏫</button>
+              </div>
+            </div>
+            <div class="cat-icon-edit-item">
+              <label for="catIconExam">3.陪考 符號</label>
+              <input type="text" id="catIconExam" class="form-control cat-icon-input" maxlength="6" />
+              <div class="quick-chips" data-icon-picks="exam">
+                <button type="button" class="chip-btn" data-pick-icon="🏅">🏅</button>
+                <button type="button" class="chip-btn" data-pick-icon="🏆">🏆</button>
+                <button type="button" class="chip-btn" data-pick-icon="🎯">🎯</button>
+                <button type="button" class="chip-btn" data-pick-icon="📝">📝</button>
+                <button type="button" class="chip-btn" data-pick-icon="⭐">⭐</button>
+              </div>
+            </div>
+            <div class="cat-icon-edit-item">
+              <label for="catIconOther">4.其他 符號</label>
+              <input type="text" id="catIconOther" class="form-control cat-icon-input" maxlength="6" />
+              <div class="quick-chips" data-icon-picks="other">
+                <button type="button" class="chip-btn" data-pick-icon="📋">📋</button>
+                <button type="button" class="chip-btn" data-pick-icon="🔧">🔧</button>
+                <button type="button" class="chip-btn" data-pick-icon="🛠️">🛠️</button>
+                <button type="button" class="chip-btn" data-pick-icon="💬">💬</button>
+                <button type="button" class="chip-btn" data-pick-icon="📌">📌</button>
+              </div>
+            </div>
+            <div class="cat-icon-edit-item">
+              <label for="catIconLeave">5.休假 符號</label>
+              <input type="text" id="catIconLeave" class="form-control cat-icon-input" maxlength="6" />
+              <div class="quick-chips" data-icon-picks="leave">
+                <button type="button" class="chip-btn" data-pick-icon="🌿">🌿</button>
+                <button type="button" class="chip-btn" data-pick-icon="🏖️">🏖️</button>
+                <button type="button" class="chip-btn" data-pick-icon="☀️">☀️</button>
+                <button type="button" class="chip-btn" data-pick-icon="😴">😴</button>
+                <button type="button" class="chip-btn" data-pick-icon="🏠">🏠</button>
+              </div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" id="btnSaveCatIcons" style="margin-top:12px; width:100%;">💾 儲存分類符號設定</button>
+        </div>
+
         <!-- 4. 系統版本與版權宣告資訊 -->
         <div class="card" style="grid-column: 1 / -1; text-align:center; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
           <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:4px;">
-            🛸 無人機工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.3.0</span>
+            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.4.2</span>
           </div>
           <div style="font-size:0.9rem; font-weight:700; color:#334155; margin-bottom:10px;">
             版權宣告：© 2026 由 <strong>宮驍衛</strong> 製作 ｜ All Rights Reserved. 版權所有
@@ -849,7 +979,7 @@
   <footer class="app-footer">
     <div class="app-footer-inner">
       <div>
-        <strong>無人機工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.3.0</strong>
+        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.4.2</strong>
       </div>
       <div>
         © 2026 <span class="copyright-highlight">由 宮驍衛 製作</span> ｜ 版權所有 All Rights Reserved.
@@ -988,9 +1118,11 @@
         <label class="color-item-box"><span>陪考色塊文字色</span><input type="color" data-color-key="calExamText" /></label>
         <label class="color-item-box"><span>表2「中彰」文字色</span><input type="color" data-color-key="t2BlueText" /></label>
         <label class="color-item-box"><span>表2 一般地區文字色</span><input type="color" data-color-key="t2NormalText" /></label>
-        <label class="color-item-box"><span>表3 教學色塊1 (中彰)</span><input type="color" data-color-key="t3TeachBlueBg" /></label>
-        <label class="color-item-box"><span>表3 教學色塊2 (麻糍埔)</span><input type="color" data-color-key="t3TeachYellowBg" /></label>
-        <label class="color-item-box"><span>表3 教學色塊3 (特殊)</span><input type="color" data-color-key="t3TeachPinkBg" /></label>
+        <label class="color-item-box"><span>表3 色塊1</span><input type="color" data-color-key="t3TeachBlueBg" /></label>
+        <label class="color-item-box"><span>表3 色塊2</span><input type="color" data-color-key="t3TeachYellowBg" /></label>
+        <label class="color-item-box"><span>表3 色塊3</span><input type="color" data-color-key="t3TeachPinkBg" /></label>
+        <label class="color-item-box"><span>表3 色塊4</span><input type="color" data-color-key="t3TeachGreenBg" /></label>
+        <label class="color-item-box"><span>表3 色塊5</span><input type="color" data-color-key="t3TeachPurpleBg" /></label>
       </div>
 
       <div style="display:flex; justify-content:space-between; gap:8px; margin-top:18px;">
@@ -1013,18 +1145,44 @@
       <input type="hidden" id="cellCustomTable" value="" />
       <input type="hidden" id="cellCustomKey" value="" />
 
-      <!-- [A] 表2 單格文字與顏色編輯 -->
+      <!-- [A] 表2 單格三區塊（上午 / 下午）文字與顏色編輯 -->
       <div id="cellEditT2Box" style="display:none;">
         <div style="display:flex; gap:8px; margin-bottom:12px;">
           <button type="button" class="btn btn-secondary btn-sm" id="btnT2QuickToggleLeave" style="flex:1;">🌿 切換休假日狀態</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btnT2JumpAddTask" style="flex:1;">➕ 新增此日任務</button>
         </div>
-        <div class="form-group">
-          <label for="inputT2CellText">✏️ 此格顯示文字（已預填目前文字，可直接修改或按 Enter 換多行）</label>
-          <textarea id="inputT2CellText" class="form-control" rows="3" placeholder="輸入此格想顯示的文字..."></textarea>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="inputT2AmText">☀️ 上午區塊文字 (第2格)</label>
+            <input type="text" id="inputT2AmText" class="form-control" placeholder="例如：中彰、陪考 (留空則無上午)" />
+          </div>
+          <div class="form-group">
+            <label for="inputT2PmText">🌤️ 下午區塊文字 (第3格)</label>
+            <input type="text" id="inputT2PmText" class="form-control" placeholder="例如：南屯、中彰 (留空則無下午)" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>☀️ 上午區塊底色 (選填)</label>
+            <div class="color-current-bar">
+              <input type="color" id="inputT2AmBg" value="#7b2f9e" />
+              <span id="badgeT2AmBgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">跟隨整格</span>
+              <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2AmBg" style="padding:2px 6px;">預設</button>
+            </div>
+            <div class="swatch-palette" id="swatchesT2AmBg"></div>
+          </div>
+          <div class="form-group">
+            <label>🌤️ 下午區塊底色 (選填)</label>
+            <div class="color-current-bar">
+              <input type="color" id="inputT2PmBg" value="#f7d0b3" />
+              <span id="badgeT2PmBgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">跟隨整格</span>
+              <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2PmBg" style="padding:2px 6px;">預設</button>
+            </div>
+            <div class="swatch-palette" id="swatchesT2PmBg"></div>
+          </div>
         </div>
         <div class="form-group">
-          <label>🎨 此格專屬底色（點選圓點或自選色盤立即套用）</label>
+          <label>🎨 整格基礎底色（點選圓點或自選色盤立即套用）</label>
           <div class="color-current-bar">
             <input type="color" id="inputT2CellBg" value="#c6dfb8" />
             <span id="badgeT2BgState" style="font-size:0.81rem; font-weight:700; color:#475569; flex:1;">使用系統預設底色</span>
@@ -1045,9 +1203,10 @@
 
       <!-- [B] 表3 單格（整日格子）底色、備註與自由文字編輯 -->
       <div id="cellEditT3Box" style="display:none;">
-        <div style="display:flex; gap:8px; margin-bottom:12px;">
-          <button type="button" class="btn btn-primary btn-sm" id="btnT3JumpAddTask" style="flex:1;">➕ 新增此日派遣任務</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnT3QuickToggleLeave" style="flex:1;">🌿 切換此日休假</button>
+        <div style="display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnT3JumpAddTask" style="flex:1;">➕ 新增任務</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnT3CellCopyDay" style="flex:1;">📋 複製整日任務</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnT3QuickToggleLeave" style="flex:1;">🌿 切換休假</button>
         </div>
         <div class="form-group">
           <label>🎨 此日整格底色（點選圓點或自選色盤立即套用）</label>
@@ -1081,11 +1240,12 @@
         </div>
       </div>
 
-      <!-- [C] 表3 單一「任務色塊」直接改字與改色 (不跳離表3！) -->
+      <!-- [C] 表3 單一「任務色塊」直接改字、改色與複製 (不跳離表3！) -->
       <div id="cellEditT3TaskBox" style="display:none;">
-        <div style="display:flex; gap:8px; margin-bottom:12px;">
-          <button type="button" class="btn btn-secondary btn-sm" id="btnT3TaskOpenFullForm" style="flex:1;">📝 開啟完整表單 (改時間/里程)</button>
-          <button type="button" class="btn btn-danger btn-sm" id="btnT3TaskDelete">🗑️ 刪除此任務</button>
+        <div style="display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnT3TaskCopy" style="flex:1;">📋 複製此任務</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnT3TaskOpenFullForm" style="flex:1;">📝 完整表單編輯</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btnT3TaskDelete">🗑️ 刪除</button>
         </div>
         <div class="form-group">
           <label for="inputT3TaskCustomText">✏️ 此色塊在表3顯示的文字（可直接自由修改、按 Enter 換行）</label>
@@ -1217,8 +1377,8 @@
   <!-- 訊息提示 Toast -->
   <div class="toast-box" id="toastBox"></div>
 
-  <script src="./data.js?v=1.3.0"></script>
-  <script src="./canvas-export.js?v=1.3.0"></script>
-  <script src="./app.js?v=1.3.0"></script>
+  <script src="./data.js?v=1.4.2"></script>
+  <script src="./canvas-export.js?v=1.4.2"></script>
+  <script src="./app.js?v=1.4.2"></script>
 </body>
 </html>

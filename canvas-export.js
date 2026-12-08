@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.3.0)
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.4.1)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -53,10 +53,11 @@ window.ReportCanvasExporter = (function () {
       return { line1, line2, isMulti: true };
     }
 
-    const line1 = `${t.origin}——${t.destination}——${t.origin}`;
+    const origin = t.origin || "鹿港";
+    const destination = t.destination || "";
     const leftBr = (t.hideBracketKm || t.kmNotCounted) ? "(...)" : `(${fmtNum(t.kmOut)})`;
     const rightBr = (t.hideBracketKm || t.kmNotCounted) ? "(...)" : `(${fmtNum(t.kmBack)})`;
-    return { line1, leftBr, rightBr, note: t.trafficNote || "", isMulti: false };
+    return { origin, destination, leftBr, rightBr, note: t.trafficNote || "", isMulti: false };
   }
 
   // =========================================================================
@@ -218,19 +219,62 @@ window.ReportCanvasExporter = (function () {
             const info = formatTripLinesForCanvas(t);
             ctx.font = `600 14.5px ${FONT_FAMILY}`;
             ctx.fillStyle = "#111111";
-            ctx.fillText(info.line1, x3 + 14, ty);
 
-            ctx.fillStyle = "#1e293b";
             if (info.isMulti) {
-              ctx.fillText(info.line2, x3 + 32, ty + 20);
+              ctx.textAlign = "left";
+              ctx.fillText(info.line1, x3 + 14, ty);
+              ctx.fillStyle = "#1e293b";
+              ctx.fillText(info.line2, x3 + 24, ty + 20);
             } else {
-              ctx.fillText(info.leftBr, x3 + 42, ty + 20);
-              if (info.note) {
-                ctx.textAlign = "center";
-                ctx.fillText(info.note, x3 + 175, ty + 20);
-                ctx.textAlign = "left";
+              // 上行：固定左起點 —— 置中目的地 —— 右回程點，每列垂直完全對齊
+              const padL = x3 + 14;
+              const padR = x3 + colDesc - 14;
+              const centerX = x3 + colDesc / 2;
+
+              ctx.textAlign = "left";
+              ctx.fillText(info.origin, padL, ty);
+              const wOrigL = ctx.measureText(info.origin).width;
+
+              ctx.textAlign = "right";
+              ctx.fillText(info.origin, padR, ty);
+              const wOrigR = ctx.measureText(info.origin).width;
+
+              const maxDestW = Math.max(80, colDesc - 28 - wOrigL - wOrigR - 36);
+              let destStr = info.destination;
+              ctx.textAlign = "center";
+              const wDestRaw = ctx.measureText(destStr).width;
+              const drawDestW = Math.min(wDestRaw, maxDestW);
+              ctx.fillText(destStr, centerX, ty, maxDestW);
+
+              // 左右連接橫線
+              const lLineStart = padL + wOrigL + 5;
+              const lLineEnd = centerX - drawDestW / 2 - 5;
+              const rLineStart = centerX + drawDestW / 2 + 5;
+              const rLineEnd = padR - wOrigR - 5;
+              ctx.strokeStyle = "#111111";
+              ctx.lineWidth = 1.3;
+              if (lLineEnd > lLineStart + 4) {
+                ctx.beginPath();
+                ctx.moveTo(lLineStart, ty);
+                ctx.lineTo(lLineEnd, ty);
+                ctx.stroke();
               }
-              ctx.fillText(info.rightBr, x3 + 265, ty + 20);
+              if (rLineEnd > rLineStart + 4) {
+                ctx.beginPath();
+                ctx.moveTo(rLineStart, ty);
+                ctx.lineTo(rLineEnd, ty);
+                ctx.stroke();
+              }
+
+              // 下行：固定三欄對齊 (去程括號 | 備註置中 | 回程括號)
+              ctx.fillStyle = "#1e293b";
+              ctx.textAlign = "center";
+              ctx.fillText(info.leftBr, x3 + 54, ty + 20);
+              if (info.note) {
+                ctx.fillText(info.note, centerX, ty + 20, colDesc - 190);
+              }
+              ctx.fillText(info.rightBr, x3 + colDesc - 54, ty + 20);
+              ctx.textAlign = "left";
             }
             ty += 46;
           });
@@ -323,17 +367,11 @@ window.ReportCanvasExporter = (function () {
   }
 
   // =========================================================================
-  // 繪製 表2：簡明任務休假月曆
+  // 繪製 表2：簡明任務休假月曆 (固定三區塊：日期 / 上午 / 下午)
   // =========================================================================
   function renderTable2Canvas(payload) {
-    const { title, weeks, dayMeta, monthTasks, getTable2DayItems, colors, cellOverrides, getAutoTextLinesForT2 } = payload;
+    const { title, weeks, dayMeta, monthTasks, getTable2DaySlots, colors, cellOverrides } = payload;
     const c = colors || {};
-    const cLeave = c.calLeaveBg || "#c6dfb8";
-    const cWork = c.calWorkBg || "#f7d0b3";
-    const cAerialBg = c.calAerialBg || "#0070c0";
-    const cAerialFg = c.calAerialText || "#ffffff";
-    const cExamBg = c.calExamBg || "#7030a0";
-    const cExamFg = c.calExamText || "#ffffff";
     const cBlueText = c.t2BlueText || "#3b6ea5";
     const cNormalText = c.t2NormalText || "#1f2937";
 
@@ -342,7 +380,9 @@ window.ReportCanvasExporter = (function () {
     const pad = 28;
     const titleH = 44;
     const headH = 52;
-    const cellH = 124;
+    const cellH = 124; // 34 (日期) + 45 (上午) + 45 (下午)
+    const slotDateH = 34;
+    const slotHalfH = 45;
     const gridW = W - pad * 2;
     const colW = gridW / 7;
     const H = pad + titleH + headH + weeks.length * cellH + pad;
@@ -401,117 +441,47 @@ window.ReportCanvasExporter = (function () {
         const ov = (cellOverrides && cellOverrides[cell.dateStr]) || {};
         const meta = dayMeta[cell.dateStr] || {};
         const dayTasks = monthTasks.filter((t) => t.date === cell.dateStr);
-        const info = getTable2DayItems(dayTasks);
         const dateLabel = `${cell.month}/${cell.day}`;
+        const slot = getTable2DaySlots(dayTasks, meta, ov);
 
-        const hasCustomText = ov.hasCustomText === true || (ov.customText !== undefined && ov.customText !== "");
-        if (hasCustomText || ov.customBg || ov.customFg) {
-          const isFullAerial = info.aerialList.length > 0 && info.examList.length === 0 && info.regions.length === 0;
-          const isFullExam = info.examList.length > 0 && info.regions.length === 0 && info.aerialList.length === 0;
-          const hasWork = info.examList.length > 0 || info.aerialList.length > 0 || info.regions.length > 0;
-
-          let fallbackBg = "#ffffff";
-          let fallbackFg = "#111111";
-          if (isFullAerial) {
-            fallbackBg = info.aerialList[0].customBg || cAerialBg;
-            fallbackFg = info.aerialList[0].customFg || cAerialFg;
-          } else if (isFullExam) {
-            fallbackBg = info.examList[0].customBg || cExamBg;
-            fallbackFg = info.examList[0].customFg || cExamFg;
-          } else if (hasWork) {
-            fallbackBg = cWork;
-          } else if (meta.isLeave) {
-            fallbackBg = cLeave;
-          }
-
-          ctx.fillStyle = ov.customBg || fallbackBg;
-          ctx.fillRect(cx, ry, colW, cellH);
-
-          const fg = ov.customFg || fallbackFg;
-          ctx.fillStyle = fg;
-          ctx.textAlign = "center";
-          ctx.font = `600 24px ${FONT_FAMILY}`;
-          ctx.fillText(dateLabel, cx + colW / 2, ry + 24);
-
-          const linesToDraw = hasCustomText
-            ? String(ov.customText || "").split("\n").filter(Boolean)
-            : (getAutoTextLinesForT2 ? getAutoTextLinesForT2(info) : []);
-
-          const startY = linesToDraw.length >= 2 ? ry + 58 : ry + 72;
-          ctx.font = `600 21px ${FONT_FAMILY}`;
-          linesToDraw.forEach((ln, li) => {
-            ctx.fillStyle = ov.customFg || (ln === "中彰" && !isFullAerial && !isFullExam ? cBlueText : fg);
-            ctx.fillText(ln, cx + colW / 2, startY + li * 28);
-          });
-          return;
-        }
-
-        if (info.aerialList.length > 0 && info.examList.length === 0 && info.regions.length === 0) {
-          const t0 = info.aerialList[0];
-          const firstLine = (t0.projectName || "").split("\n")[0];
-          const loc = t0.shortLocation || firstLine.slice(0, 2);
-          ctx.fillStyle = t0.customBg || cAerialBg;
-          ctx.fillRect(cx, ry, colW, cellH);
-          ctx.fillStyle = t0.customFg || cAerialFg;
-          ctx.textAlign = "center";
-          ctx.font = `600 24px ${FONT_FAMILY}`;
-          ctx.fillText(dateLabel, cx + colW / 2, ry + 24);
-          ctx.fillText(loc, cx + colW / 2, ry + 70);
-          return;
-        }
-
-        if (info.examList.length > 0 && info.regions.length === 0 && info.aerialList.length === 0) {
-          const t0 = info.examList[0];
-          ctx.fillStyle = t0.customBg || cExamBg;
-          ctx.fillRect(cx, ry, colW, cellH);
-          ctx.fillStyle = t0.customFg || cExamFg;
-          ctx.textAlign = "center";
-          ctx.font = `600 24px ${FONT_FAMILY}`;
-          ctx.fillText(dateLabel, cx + colW / 2, ry + 24);
-          ctx.fillText("陪考", cx + colW / 2, ry + 70);
-          return;
-        }
-
-        const hasWork = info.examList.length > 0 || info.aerialList.length > 0 || info.regions.length > 0;
-        ctx.fillStyle = hasWork ? cWork : meta.isLeave ? cLeave : "#ffffff";
+        // 1. 畫整格基礎底色
+        ctx.fillStyle = slot.baseBg;
         ctx.fillRect(cx, ry, colW, cellH);
 
-        let contentStartY = ry + 56;
-        if (info.examList.length > 0) {
-          const t0 = info.examList[0];
-          ctx.fillStyle = t0.customBg || cExamBg;
-          ctx.fillRect(cx, ry, colW, 74);
-          ctx.fillStyle = t0.customFg || cExamFg;
-          ctx.textAlign = "center";
-          ctx.font = `600 23px ${FONT_FAMILY}`;
-          ctx.fillText(dateLabel, cx + colW / 2, ry + 22);
-          ctx.fillText("陪考", cx + colW / 2, ry + 52);
-          contentStartY = ry + 98;
-        } else if (info.aerialList.length > 0) {
-          const t0 = info.aerialList[0];
-          const loc = t0.shortLocation || "航拍";
-          ctx.fillStyle = t0.customBg || cAerialBg;
-          ctx.fillRect(cx, ry, colW, 74);
-          ctx.fillStyle = t0.customFg || cAerialFg;
-          ctx.textAlign = "center";
-          ctx.font = `600 23px ${FONT_FAMILY}`;
-          ctx.fillText(dateLabel, cx + colW / 2, ry + 22);
-          ctx.fillText(loc, cx + colW / 2, ry + 52);
-          contentStartY = ry + 98;
-        } else {
-          ctx.fillStyle = "#111111";
-          ctx.textAlign = "center";
-          ctx.font = `600 24px ${FONT_FAMILY}`;
-          ctx.fillText(dateLabel, cx + colW / 2, ry + 24);
-          contentStartY = info.regions.length >= 2 ? ry + 62 : ry + 76;
+        // 2. 若上午有獨立色塊底色 (如 10/13 上午陪考紫色 + 下午南屯橘色)
+        if (slot.amBannerBg) {
+          ctx.fillStyle = slot.amBannerBg;
+          ctx.fillRect(cx, ry, colW, slotDateH + slotHalfH);
+        } else if (slot.amBg) {
+          ctx.fillStyle = slot.amBg;
+          ctx.fillRect(cx, ry + slotDateH, colW, slotHalfH);
         }
 
-        info.regions.forEach((r, idx) => {
-          ctx.fillStyle = r.isBlueText ? cBlueText : cNormalText;
-          ctx.textAlign = "center";
-          ctx.font = `600 22px ${FONT_FAMILY}`;
-          ctx.fillText(r.label, cx + colW / 2, contentStartY + idx * 30);
-        });
+        // 3. 若下午有獨立色塊底色
+        if (slot.pmBg) {
+          ctx.fillStyle = slot.pmBg;
+          ctx.fillRect(cx, ry + slotDateH + slotHalfH, colW, slotHalfH);
+        }
+
+        // 區塊 1：日期
+        ctx.textAlign = "center";
+        ctx.fillStyle = slot.dateFg || "#111111";
+        ctx.font = `600 23px ${FONT_FAMILY}`;
+        ctx.fillText(dateLabel, cx + colW / 2, ry + slotDateH / 2 + 2);
+
+        // 區塊 2：上午
+        if (slot.amText) {
+          ctx.fillStyle = slot.amFg || (slot.amIsBlue ? cBlueText : cNormalText);
+          ctx.font = `600 21px ${FONT_FAMILY}`;
+          ctx.fillText(slot.amText, cx + colW / 2, ry + slotDateH + slotHalfH / 2, colW - 10);
+        }
+
+        // 區塊 3：下午
+        if (slot.pmText) {
+          ctx.fillStyle = slot.pmFg || (slot.pmIsBlue ? cBlueText : cNormalText);
+          ctx.font = `600 21px ${FONT_FAMILY}`;
+          ctx.fillText(slot.pmText, cx + colW / 2, ry + slotDateH + slotHalfH + slotHalfH / 2, colW - 10);
+        }
       });
     });
 
@@ -530,7 +500,7 @@ window.ReportCanvasExporter = (function () {
   // 繪製 表3：詳細任務管制月曆
   // =========================================================================
   function renderTable3Canvas(payload) {
-    const { title, weeks, dayMeta, monthTasks, examShortMap, defaultCoach, colors, cellOverrides } = payload;
+    const { title, weeks, dayMeta, monthTasks, formatExamLinesForT3, colors, cellOverrides } = payload;
     const c = colors || {};
     const cLeave = c.calLeaveBg || "#c6dfb8";
     const cWork = c.calWorkBg || "#f7d0b3";
@@ -541,6 +511,8 @@ window.ReportCanvasExporter = (function () {
     const cTeachBlue = c.t3TeachBlueBg || "#d9edf7";
     const cTeachYellow = c.t3TeachYellowBg || "#ffe699";
     const cTeachPink = c.t3TeachPinkBg || "#f4cccc";
+    const cTeachGreen = c.t3TeachGreenBg || "#d1fae5";
+    const cTeachPurple = c.t3TeachPurpleBg || "#e9d5ff";
 
     const scale = 2;
     const W = 1360;
@@ -559,7 +531,16 @@ window.ReportCanvasExporter = (function () {
         const hasCustomT3Text = t.customT3Text !== undefined && t.customT3Text !== "";
 
         if (t.category === "teaching") {
-          const defaultBg = t.cardColor === "pink" ? cTeachPink : t.cardColor === "yellow" ? cTeachYellow : cTeachBlue;
+          const defaultBg =
+            t.cardColor === "pink"
+              ? cTeachPink
+              : t.cardColor === "yellow"
+                ? cTeachYellow
+                : t.cardColor === "green"
+                  ? cTeachGreen
+                  : t.cardColor === "purple"
+                    ? cTeachPurple
+                    : cTeachBlue;
           const bg = t.customBg || defaultBg;
           const fg = t.customFg || "#0f172a";
           if (hasCustomT3Text) {
@@ -583,14 +564,11 @@ window.ReportCanvasExporter = (function () {
             const lines = wrapTextLines(tmpCtx, t.customT3Text, colW - 12);
             return { type: "centerBox", bg, fg, lines, h: lines.length * 17 + 12 };
           }
-          const lines = [t.startTime || "09:30"];
-          (t.examinees || []).forEach((ex) => {
-            const sc = examShortMap[ex.classType] || ex.classType;
-            const raw = `(${sc})${ex.name} ${ex.examDetail || ""}`.trim();
-            lines.push(...wrapTextLines(tmpCtx, raw, colW - 12));
+          const rawLines = formatExamLinesForT3 ? formatExamLinesForT3(t) : [];
+          const lines = [];
+          rawLines.forEach((ln) => {
+            lines.push(...wrapTextLines(tmpCtx, ln, colW - 12));
           });
-          lines.push(t.examVenue || "弘光科技大學");
-          lines.push(`陪考教練_${t.coachName || defaultCoach}`);
           return { type: "centerBox", bg, fg, lines, h: lines.length * 17 + 12 };
         }
 

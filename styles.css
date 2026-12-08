@@ -39,10 +39,12 @@
   --cal-aerial-text: #ffffff;
   --t2-blue-text: #3b6ea5;
   --t2-normal-text: #1f2937;
-  --cal-zz-bg: #d9edf7;       /* 中彰淺藍塊 */
+  --cal-zz-bg: #d9edf7;       /* 色塊1 (淺藍) */
   --cal-zz-text: #2e6da4;     /* 中彰藍字 */
-  --cal-mzp-bg: #ffe699;      /* 麻糍埔/虎尾淺黃塊 */
-  --cal-pink-bg: #f4cccc;     /* 特殊教學粉紅塊 */
+  --cal-mzp-bg: #ffe699;      /* 色塊2 (暖黃) */
+  --cal-pink-bg: #f4cccc;     /* 色塊3 (粉紅) */
+  --cal-green-bg: #d1fae5;    /* 色塊4 (薄荷綠) */
+  --cal-purple-bg: #e9d5ff;   /* 色塊5 (薰衣草紫) */
 
   --radius-lg: 14px;
   --radius-md: 10px;
@@ -666,6 +668,66 @@ textarea.form-control {
   background: #f59e0b;
 }
 
+.btn-undo {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  font-weight: 800;
+}
+
+.btn-undo:hover:not(:disabled),
+.btn-undo:active:not(:disabled) {
+  background: #fde68a;
+}
+
+.btn-undo:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* 學員快速點選列 & 陪考表單網格 */
+.student-quick-bar {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.exam-row-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr 1.1fr auto;
+  gap: 7px;
+  align-items: center;
+}
+
+.exam-row-extra {
+  margin-top: 6px;
+}
+
+.exam-preview-box {
+  background: #faf5ff;
+  border: 1px dashed #c084fc;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-top: 10px;
+  font-size: 0.82rem;
+  color: #4c1d95;
+  text-align: center;
+  line-height: 1.45;
+}
+
+@media (max-width: 768px) {
+  .exam-row-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .exam-row-grid .ex-remove-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 32px;
+  }
+}
+
 /* 標籤右側附帶「不計」勾選器 */
 .label-with-opt {
   display: flex !important;
@@ -1200,7 +1262,7 @@ textarea.form-control {
 }
 
 .t1-trip-block {
-  margin-bottom: 6px;
+  margin-bottom: 7px;
   line-height: 1.45;
 }
 
@@ -1212,18 +1274,68 @@ textarea.form-control {
   font-weight: 600;
 }
 
-.t1-sub-line {
+/* 表1 上下對齊專用網格：確保每一列的起迄點與下方 (km) 垂直精準對齊 */
+.t1-route-line-aligned {
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding-left: 24px;
+  gap: 6px;
+  width: 100%;
+  font-weight: 600;
+}
+
+.t1-pt-origin {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.t1-pt-mid {
+  white-space: nowrap;
+  text-align: center;
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.t1-dash-bar {
+  flex: 1;
+  min-width: 10px;
+  height: 1.6px;
+  background-color: #1e293b;
+}
+
+.t1-sub-line {
+  display: grid;
+  grid-template-columns: 76px 1fr 76px;
+  align-items: center;
+  width: 100%;
   font-weight: 600;
   color: #1e293b;
+  margin-top: 1px;
+}
+
+.t1-sub-km-left {
+  text-align: center;
+  white-space: nowrap;
 }
 
 .t1-sub-note {
-  min-width: 120px;
   text-align: center;
+  padding: 0 6px;
+}
+
+.t1-sub-km-right {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.t1-sub-line-multi {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  font-weight: 600;
+  color: #1e293b;
+  text-align: center;
+  margin-top: 1px;
 }
 
 .t1-summary-grid {
@@ -1349,16 +1461,53 @@ textarea.form-control {
 .t2-cell-aerial-full { background-color: var(--cal-aerial-bg); color: var(--cal-aerial-text); }
 .t2-cell-exam-full { background-color: var(--cal-exam-bg); color: var(--cal-exam-text); }
 
+/* 表2 固定 3 區塊結構：頂部日期 / 中間上午(AM) / 底部下午(PM) */
 .t2-cell-inner {
+  display: grid;
+  grid-template-rows: 34px 1fr 1fr;
+  height: 124px;
+  width: 100%;
+}
+
+.t2-slot-date {
   display: flex;
-  flex-direction: column;
-  min-height: 122px;
-  height: 100%;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.45rem;
+  font-weight: 600;
+  line-height: 1.1;
+  padding-top: 3px;
+}
+
+.t2-slot-am,
+.t2-slot-pm {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 1.38rem;
+  font-weight: 600;
+  line-height: 1.15;
+  padding: 2px 4px;
+}
+
+.t2-slot-am.is-exam,
+.t2-slot-pm.is-exam,
+.t2-slot-date.is-exam-head {
+  background-color: var(--cal-exam-bg);
+  color: var(--cal-exam-text);
+}
+
+.t2-slot-am.is-aerial,
+.t2-slot-pm.is-aerial,
+.t2-slot-date.is-aerial-head {
+  background-color: var(--cal-aerial-bg);
+  color: var(--cal-aerial-text);
 }
 
 .t2-top-date {
   text-align: center;
-  font-size: 1.5rem;
+  font-size: 1.45rem;
   font-weight: 600;
   padding-top: 6px;
   line-height: 1.2;
@@ -1386,9 +1535,9 @@ textarea.form-control {
 }
 
 .t2-region-text {
-  font-size: 1.4rem;
+  font-size: 1.38rem;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.2;
   color: var(--t2-normal-text);
 }
 
@@ -1501,6 +1650,45 @@ textarea.form-control {
 .t3-event-teaching.bg-blue { background-color: var(--cal-zz-bg); color: #0f172a; }
 .t3-event-teaching.bg-yellow { background-color: var(--cal-mzp-bg); color: #111827; }
 .t3-event-teaching.bg-pink { background-color: var(--cal-pink-bg); color: #111827; }
+.t3-event-teaching.bg-green { background-color: var(--cal-green-bg); color: #0f172a; }
+.t3-event-teaching.bg-purple { background-color: var(--cal-purple-bg); color: #111827; }
+
+/* 自訂分類符號設定網格 */
+.cat-icons-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cat-icon-edit-item {
+  background: #f8fafc;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cat-icon-edit-item label {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #334155;
+  margin: 0;
+}
+
+.cat-icon-input {
+  text-align: center;
+  font-size: 1.35rem !important;
+  font-weight: 700;
+  padding: 6px !important;
+}
+
+@media (max-width: 780px) {
+  .cat-icons-editor-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 .t3-teaching-head {
   display: flex;

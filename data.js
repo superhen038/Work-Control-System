@@ -1,5 +1,6 @@
 /* ==========================================================================
-   無人機工作派遣與休假管制系統 - 資料結構、自訂配色表頭與範例資料 (data.js)
+   無人機工作派遣與休假管制系統 - 資料結構、客製化陪考級別與範例資料 (data.js v1.4.1)
+   由 宮驍衛 製作
    ========================================================================== */
 
 const STORAGE_KEY = "drone_dispatch_system_v1";
@@ -18,6 +19,25 @@ const EXAM_CLASS_SHORT = {
   "1V1eco班": "1v1eco"
 };
 
+const DEFAULT_EXAM_LEVELS = [
+  "I",
+  "Ia",
+  "Ib",
+  "Ic",
+  "G1",
+  "G2",
+  "G3",
+  "G1.2.3",
+  "Ia G1.2.3",
+  "II",
+  "III"
+];
+
+const DEFAULT_EXAM_MODES = [
+  "定位模式",
+  "姿態模式"
+];
+
 const TEACHING_TIME_SLOTS = [
   { label: "09:00~10:30", start: "09:00", end: "10:30" },
   { label: "10:40~12:10", start: "10:40", end: "12:10" },
@@ -26,34 +46,42 @@ const TEACHING_TIME_SLOTS = [
   { label: "16:00~17:30", start: "16:00", end: "17:30" }
 ];
 
-// 表1 ~ 表3 預設顏色配置 (皆可由使用者自由修改)
 const DEFAULT_COLORS = {
-  t1EtagBg: "#b4c6e7",       // 表1 eTag欄底色
-  t1KmBg: "#c5e0b4",         // 表1 單日公里數欄底色
-  t1TotalText: "#b45309",    // 表1 申請總費用文字色
-  calLeaveBg: "#c6dfb8",     // 表2/表3 休假日綠底
-  calWorkBg: "#f7d0b3",      // 表2/表3 出勤日橘粉底
-  calAerialBg: "#0070c0",    // 表2/表3 航拍色塊底色
-  calAerialText: "#ffffff",  // 表2/表3 航拍文字色
-  calExamBg: "#7030a0",      // 表2/表3 陪考色塊底色
-  calExamText: "#ffffff",    // 表2/表3 陪考文字色
-  t2BlueText: "#3b6ea5",     // 表2 中彰文字色
-  t2NormalText: "#1f2937",   // 表2 一般地區文字色
-  t3TeachBlueBg: "#d9edf7",  // 表3 教學色塊1 (中彰預設)
-  t3TeachYellowBg: "#ffe699",// 表3 教學色塊2 (麻糍埔/虎尾預設)
-  t3TeachPinkBg: "#f4cccc"   // 表3 教學色塊3 (特殊粉紅)
+  t1EtagBg: "#b4c6e7",
+  t1KmBg: "#c5e0b4",
+  t1TotalText: "#b45309",
+  calLeaveBg: "#c6dfb8",
+  calWorkBg: "#f7d0b3",
+  calAerialBg: "#0070c0",
+  calAerialText: "#ffffff",
+  calExamBg: "#7030a0",
+  calExamText: "#ffffff",
+  t2BlueText: "#3b6ea5",
+  t2NormalText: "#1f2937",
+  t3TeachBlueBg: "#d9edf7",
+  t3TeachYellowBg: "#ffe699",
+  t3TeachPinkBg: "#f4cccc",
+  t3TeachGreenBg: "#d1fae5",
+  t3TeachPurpleBg: "#e9d5ff"
 };
 
-// 表1 ~ 表3 預設欄位與表頭文字 (支援直接點擊修改)
+const DEFAULT_CATEGORY_ICONS = {
+  aerial: "🚁",
+  teaching: "🎓",
+  exam: "🏅",
+  other: "📋",
+  leave: "🌿"
+};
+
 const DEFAULT_HEADERS = {
-  t1TopTitle: "",            // 表1 上方自訂大標題 (留空則不顯示，填寫則顯示於表格上方)
-  t1ColDate: "{民國年}年",   // 表1 第1欄表頭 (可用 {民國年} 或直接填固定字)
+  t1TopTitle: "",
+  t1ColDate: "{民國年}年",
   t1ColEtag: "eTag\n(9折後)",
   t1ColKm: "單日\n公里數",
   t1ColDesc: "說明",
   t2TitleTemplate: "無人機任務休假日 {西元年}_{民國年}_{月}月",
   t3TitleTemplate: "無人機任務&采羽取毛 {西元年}_{民國年}_{月}月",
-  monthCustomTitles: {}      // 單月個別自訂標題，例如 { "2026-10": { t1: "...", t2: "...", t3: "..." } }
+  monthCustomTitles: {}
 };
 
 const DEFAULT_SETTINGS = {
@@ -65,6 +93,10 @@ const DEFAULT_SETTINGS = {
   table2Prefix: "無人機任務休假日",
   table3Prefix: "無人機任務&采羽取毛",
   monthlyLeaveTarget: 12,
+  examLevels: [...DEFAULT_EXAM_LEVELS],
+  examModes: [...DEFAULT_EXAM_MODES],
+  examClassDisplayMode: "short", // 'short' (1v1/團課) | 'full' (1V1班/團體班)
+  categoryIcons: { ...DEFAULT_CATEGORY_ICONS },
   colors: { ...DEFAULT_COLORS },
   headers: JSON.parse(JSON.stringify(DEFAULT_HEADERS))
 };
@@ -77,16 +109,16 @@ const DEFAULT_ROUTES = [
     table2Label: "中彰",
     table2TextStyle: "blue",
     table3CardColor: "blue",
-    routeMode: "roundtrip", // 'roundtrip' (A↔B) | 'multistop' (A→B→C...)
+    routeMode: "roundtrip",
     origin: "鹿港",
     destination: "彰化鹿港中彰訓練場",
     stops: [],
     kmOut: 0,
     kmBack: 0,
     kmTotal: 0,
-    kmNotCounted: true,     // 單程/里程「不計」
+    kmNotCounted: true,
     driveMinutes: 0,
-    timeNotCounted: true,   // 往返時間「不計」
+    timeNotCounted: true,
     etag: 0,
     claimKm: false,
     hideBracketKm: true
@@ -300,7 +332,6 @@ function createSampleDatabase() {
   };
 
   const tasks = [
-    // ================= 115年10月 =================
     makeTeach("t-1002-1", "2026-10-02", "14:40", "16:10", "麻糍埔", [
       { name: "廖建明", classType: "1V1班", detail: "17-11 G2" }
     ], true),
@@ -352,8 +383,8 @@ function createSampleDatabase() {
       examVenue: "弘光科技大學",
       coachName: "C. Chen_",
       examinees: [
-        { name: "李亞芝", classType: "1V1班", examDetail: "I (GPS) X" },
-        { name: "王藝樺", classType: "團體班", examDetail: "I (姿態)" }
+        { name: "李亞芝", classType: "1V1班", examLevel: "I", examMode: "定位模式", examExtra: "X", examDetail: "I (GPS) X" },
+        { name: "王藝樺", classType: "團體班", examLevel: "I", examMode: "姿態模式", examExtra: "", examDetail: "I (姿態)" }
       ],
       hasTraffic: true,
       routeMode: "roundtrip",
@@ -420,7 +451,7 @@ function createSampleDatabase() {
       examVenue: "弘光科技大學",
       coachName: "C. Chen_",
       examinees: [
-        { name: "涂彥瑋", classType: "1V1班", examDetail: "Ia(姿態)\nG1.2.3" }
+        { name: "涂彥瑋", classType: "1V1班", examLevel: "Ia", examMode: "姿態模式", examExtra: "G1.2.3", examDetail: "Ia(姿態)\nG1.2.3" }
       ],
       hasTraffic: true,
       routeMode: "roundtrip",
@@ -496,7 +527,7 @@ function createSampleDatabase() {
       category: "exam",
       startTime: "09:30", endTime: "",
       examVenue: "弘光科技大學", coachName: "C. Chen_",
-      examinees: [{ name: "陳勝隆", classType: "團體班", examDetail: "I (GPS)" }],
+      examinees: [{ name: "陳勝隆", classType: "團體班", examLevel: "I", examMode: "定位模式", examExtra: "", examDetail: "I (GPS)" }],
       hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台中沙鹿弘光陪考", stops: [],
       kmOut: 33, kmBack: 33, kmTotal: 66, kmNotCounted: false, driveMinutes: 70, timeNotCounted: false, etag: 0,
       claimKm: true, hideBracketKm: false, trafficNote: ""
@@ -540,7 +571,7 @@ function createSampleDatabase() {
       category: "exam",
       startTime: "09:30", endTime: "",
       examVenue: "弘光科技大學", coachName: "C. Chen_",
-      examinees: [{ name: "張惠慈", classType: "團體班經濟班", examDetail: "I (GPS)" }],
+      examinees: [{ name: "張惠慈", classType: "團體班經濟班", examLevel: "I", examMode: "定位模式", examExtra: "", examDetail: "I (GPS)" }],
       hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台中沙鹿弘光陪考", stops: [],
       kmOut: 33, kmBack: 33, kmTotal: 66, kmNotCounted: false, driveMinutes: 70, timeNotCounted: false, etag: 0,
       claimKm: true, hideBracketKm: false, trafficNote: ""
@@ -566,7 +597,7 @@ function createSampleDatabase() {
       category: "exam",
       startTime: "09:30", endTime: "",
       examVenue: "弘光科技大學", coachName: "C. Chen_",
-      examinees: [{ name: "林佑霖", classType: "1V1eco班", examDetail: "I (GPS)" }],
+      examinees: [{ name: "林佑霖", classType: "1V1eco班", examLevel: "I", examMode: "定位模式", examExtra: "", examDetail: "I (GPS)" }],
       hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台中沙鹿弘光陪考", stops: [],
       kmOut: 33, kmBack: 33, kmTotal: 66, kmNotCounted: false, driveMinutes: 70, timeNotCounted: false, etag: 0,
       claimKm: true, hideBracketKm: false, trafficNote: ""
@@ -676,11 +707,6 @@ function createSampleDatabase() {
     dayMeta,
     tasks,
     otherExpenses,
-    // 表1~表3 單格/單列文字與底色自訂覆寫
-    // t1Rows: { "2026-11-05": { etagText, kmText, descText, rowBg } }
-    // t1Footers: { "2026-11": { extraFooterNote: "..." } }
-    // t2Cells: { "2026-10-15": { customText: "...", customBg: "#...", customTextColor: "#..." } }
-    // t3Cells: { "2026-10-15": { customBg: "#...", extraCellText: "..." } }
     tableOverrides: {
       t1Rows: {},
       t1CustomRows: [],
@@ -692,15 +718,20 @@ function createSampleDatabase() {
 }
 
 function normalizeLoadedDb(parsed) {
+  const s = parsed.settings || {};
   const mergedSettings = {
     ...DEFAULT_SETTINGS,
-    ...(parsed.settings || {}),
-    colors: { ...DEFAULT_COLORS, ...((parsed.settings && parsed.settings.colors) || {}) },
+    ...s,
+    examLevels: Array.isArray(s.examLevels) && s.examLevels.length > 0 ? s.examLevels : [...DEFAULT_EXAM_LEVELS],
+    examModes: Array.isArray(s.examModes) && s.examModes.length > 0 ? s.examModes : [...DEFAULT_EXAM_MODES],
+    examClassDisplayMode: s.examClassDisplayMode || "short",
+    categoryIcons: { ...DEFAULT_CATEGORY_ICONS, ...(s.categoryIcons || {}) },
+    colors: { ...DEFAULT_COLORS, ...(s.colors || {}) },
     headers: {
       ...DEFAULT_HEADERS,
-      ...((parsed.settings && parsed.settings.headers) || {}),
+      ...(s.headers || {}),
       monthCustomTitles: {
-        ...(((parsed.settings && parsed.settings.headers && parsed.settings.headers.monthCustomTitles)) || {})
+        ...((s.headers && s.headers.monthCustomTitles) || {})
       }
     }
   };

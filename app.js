@@ -1,12 +1,12 @@
 /* ==========================================================================
-   無人機工作派遣與休假管制系統 - 核心互動、自訂顏色與表內直接編輯引擎 (v1.3.0)
+   無人機工作派遣與休假管制系統 - 核心互動、回復、自訂顏色與表內直接編輯引擎 (v1.4.1)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.3.0";
+  const APP_VERSION = "1.4.2";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -19,12 +19,21 @@
   let listFilter = "all";
   let searchKeyword = "";
   let copySourceTaskId = null;
+  let copySourceDate = null;
+
+  // 回復上一步 (Undo) 歷史堆疊，最多保留 30 步
+  const MAX_UNDO_STEPS = 30;
+  let undoStack = [];
 
   // 單格/單列編輯視窗內部的即時顏色與預設文字狀態 (免打勾即選即生效)
   let modalState = {
     autoTextSnapshot: "",
+    autoAmText: "",
+    autoPmText: "",
     activeBg: "",
     activeFg: "",
+    amBg: "",
+    pmBg: "",
     extraBg: ""
   };
 
@@ -71,7 +80,9 @@
       t2NormalText: "#1e293b",
       t3TeachBlueBg: "#e0f2fe",
       t3TeachYellowBg: "#fef08a",
-      t3TeachPinkBg: "#fce7f3"
+      t3TeachPinkBg: "#fce7f3",
+      t3TeachGreenBg: "#dcfce7",
+      t3TeachPurpleBg: "#f3e8ff"
     },
     ocean: {
       t1EtagBg: "#bae6fd",
@@ -87,7 +98,9 @@
       t2NormalText: "#0f172a",
       t3TeachBlueBg: "#bae6fd",
       t3TeachYellowBg: "#fde68a",
-      t3TeachPinkBg: "#ddd6fe"
+      t3TeachPinkBg: "#ddd6fe",
+      t3TeachGreenBg: "#a7f3d0",
+      t3TeachPurpleBg: "#e0e7ff"
     },
     warm: {
       t1EtagBg: "#fed7aa",
@@ -103,7 +116,9 @@
       t2NormalText: "#292524",
       t3TeachBlueBg: "#dbeafe",
       t3TeachYellowBg: "#fef3c7",
-      t3TeachPinkBg: "#ffe4e6"
+      t3TeachPinkBg: "#ffe4e6",
+      t3TeachGreenBg: "#dcfce7",
+      t3TeachPurpleBg: "#f3e8ff"
     }
   };
 
@@ -208,6 +223,106 @@
     return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   }
 
+  // ================= 回復上一步 (Undo) 核心機制 =================
+  function pushUndoSnapshot(actionLabel) {
+    try {
+      undoStack.push({
+        label: actionLabel || "編輯動作",
+        snapshot: JSON.stringify(db)
+      });
+      if (undoStack.length > MAX_UNDO_STEPS) {
+        undoStack.shift();
+      }
+      updateUndoButtons();
+    } catch (err) {
+      console.warn("記錄回復點失敗：", err);
+    }
+  }
+
+  function updateUndoButtons() {
+    const count = undoStack.length;
+    const lastLabel = count > 0 ? undoStack[count - 1].label : "";
+    document.querySelectorAll("[data-undo-action]").forEach((btn) => {
+      btn.disabled = count === 0;
+      btn.title = count > 0 ? `回復上一步：${lastLabel} (Ctrl+Z)` : "目前沒有可回復的動作";
+      if (btn.id === "btnUndoHeader") {
+        btn.textContent = count > 0 ? `↩ 回復上一步 (${count})` : "↩ 回復上一步";
+      } else {
+        btn.textContent = count > 0 ? `↩ 回復 (${count})` : "↩ 回復";
+      }
+    });
+  }
+
+  function performUndo() {
+    if (undoStack.length === 0) {
+      showToast("目前沒有可回復的上一步動作");
+      return;
+    }
+    const prev = undoStack.pop();
+    try {
+      db = normalizeLoadedDb(JSON.parse(prev.snapshot));
+      saveDatabase(db);
+      updateUndoButtons();
+      renderAll();
+      showToast(`↩ 已回復上一步（復原：${prev.label}）`);
+    } catch (err) {
+      console.error("回復失敗：", err);
+      showToast("回復失敗，請重試");
+    }
+  }
+
+  // ================= 陪考級別與飛航模式格式化工具 =================
+  function getExamLevelsList() {
+    const lv = db.settings && Array.isArray(db.settings.examLevels) && db.settings.examLevels.length > 0
+      ? db.settings.examLevels
+      : DEFAULT_EXAM_LEVELS;
+    return lv;
+  }
+
+  function formatExamineeDetailText(ex) {
+    if (!ex) return "";
+    const lvl = (ex.examLevel || "").trim();
+    const mode = (ex.examMode || "").trim();
+    const extra = (ex.examExtra || "").trim();
+    if (lvl || mode || extra) {
+      const parts = [];
+      if (lvl) parts.push(lvl);
+      if (mode && mode !== "不指定") parts.push(`(${mode})`);
+      if (extra) parts.push(extra);
+      return parts.join(" ");
+    }
+    return (ex.examDetail || "").trim();
+  }
+
+  function formatExamClassLabel(classType) {
+    const mode = (db.settings && db.settings.examClassDisplayMode) || "full";
+    if (mode === "short") {
+      return EXAM_CLASS_SHORT[classType] || classType || "";
+    }
+    return classType || "";
+  }
+
+  function formatExamLinesForT3(t) {
+    const lines = [];
+    const timeStr = t.startTime ? (t.endTime ? `${t.startTime}~${t.endTime}` : t.startTime) : "";
+    if (timeStr) lines.push(timeStr);
+
+    (t.examinees || []).forEach((ex) => {
+      const clsLabel = formatExamClassLabel(ex.classType);
+      const detail = formatExamineeDetailText(ex);
+      const prefix = clsLabel ? `(${clsLabel})` : "";
+      lines.push(`${prefix}${ex.name}${detail ? " " + detail : ""}`.trim());
+    });
+
+    const venue = t.examVenue !== undefined ? String(t.examVenue).trim() : (db.settings.defaultExamVenue || "弘光科技大學");
+    if (venue) lines.push(venue);
+
+    const coach = t.coachName !== undefined ? String(t.coachName).trim() : (db.settings.defaultCoach || "C. Chen_");
+    if (coach) lines.push(`陪考教練_${coach}`);
+
+    return lines;
+  }
+
   // ================= 套用自訂配色至全域 CSS 變數 =================
   function applyThemeColors() {
     const c = { ...DEFAULT_COLORS, ...((db.settings && db.settings.colors) || {}) };
@@ -226,6 +341,26 @@
     root.setProperty("--cal-zz-bg", c.t3TeachBlueBg);
     root.setProperty("--cal-mzp-bg", c.t3TeachYellowBg);
     root.setProperty("--cal-pink-bg", c.t3TeachPinkBg);
+    root.setProperty("--cal-green-bg", c.t3TeachGreenBg || "#d1fae5");
+    root.setProperty("--cal-purple-bg", c.t3TeachPurpleBg || "#e9d5ff");
+  }
+
+  // ================= 套用自訂五大分類符號 =================
+  function getCategoryIcons() {
+    return {
+      ...DEFAULT_CATEGORY_ICONS,
+      ...((db.settings && db.settings.categoryIcons) || {})
+    };
+  }
+
+  function applyCategoryIcons() {
+    const icons = getCategoryIcons();
+    document.querySelectorAll("[data-cat-icon]").forEach((el) => {
+      const k = el.dataset.catIcon;
+      if (icons[k] !== undefined) {
+        el.textContent = icons[k];
+      }
+    });
   }
 
   // ================= 強制清除舊快取並重新載入最新版 =================
@@ -266,6 +401,22 @@
 
     $("btnForceRefreshApp").addEventListener("click", forceUpdateAndReload);
     $("btnFooterForceUpdate").addEventListener("click", forceUpdateAndReload);
+
+    // 綁定所有「回復上一步」按鈕與 Ctrl+Z 快捷鍵
+    document.querySelectorAll("[data-undo-action]").forEach((btn) => {
+      btn.addEventListener("click", performUndo);
+    });
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
+        const tag = (document.activeElement && document.activeElement.tagName || "").toUpperCase();
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (undoStack.length > 0) {
+          e.preventDefault();
+          performUndo();
+        }
+      }
+    });
+    updateUndoButtons();
 
     if (db.tasks.length === 0 && (!db.tableOverrides || (db.tableOverrides.t1CustomRows || []).length === 0)) {
       const now = new Date();
@@ -448,6 +599,7 @@
     $("btnCancelClearDemo").addEventListener("click", close);
 
     $("btnConfirmClearTasksOnly").addEventListener("click", () => {
+      pushUndoSnapshot("清除範例資料");
       db.tasks = [];
       db.dayMeta = {};
       db.otherExpenses = [];
@@ -462,6 +614,7 @@
     });
 
     $("btnConfirmClearEverything").addEventListener("click", () => {
+      pushUndoSnapshot("清空全部資料");
       db.tasks = [];
       db.dayMeta = {};
       db.otherExpenses = [];
@@ -737,7 +890,8 @@
     $("examVenue").value = db.settings.defaultExamVenue || "弘光科技大學";
     $("examCoach").value = db.settings.defaultCoach || "C. Chen_";
     $("examStudentsContainer").innerHTML = "";
-    addExamineeRow({ name: "", classType: "1V1班", examDetail: "" });
+    addExamineeRow({ name: "", classType: "1V1班", examLevel: "", examMode: "定位模式", examExtra: "" });
+    updateExamT3Preview();
 
     $("otherTitle").value = "";
     $("otherCustomFieldsContainer").innerHTML = "";
@@ -789,6 +943,7 @@
         $("examCoach").value = db.settings.defaultCoach || "C. Chen_";
         const hg = db.routes.find((r) => r.id === "rt-hg" || r.areaName.includes("弘光"));
         if (hg) applyRouteToForm(hg);
+        updateExamT3Preview();
       } else if (cat === "other") {
         $("chkHasTraffic").checked = false;
         toggleTrafficBody();
@@ -848,7 +1003,7 @@
           if (rt) {
             $("teachingAreaInput").value = rt.areaName;
             $("teachingTable2Region").value = rt.table2Label || rt.areaName;
-            if (rt.table3CardColor === "blue" || rt.table3CardColor === "yellow" || rt.table3CardColor === "pink") {
+            if (["blue", "yellow", "pink", "green", "purple"].includes(rt.table3CardColor)) {
               $("teachingCardColor").value = rt.table3CardColor;
             }
             applyRouteToForm(rt);
@@ -972,7 +1127,7 @@
     );
     if (matched) {
       $("teachingTable2Region").value = matched.table2Label || val;
-      if (matched.table3CardColor === "blue" || matched.table3CardColor === "yellow" || matched.table3CardColor === "pink") {
+      if (["blue", "yellow", "pink", "green", "purple"].includes(matched.table3CardColor)) {
         $("teachingCardColor").value = matched.table3CardColor;
       }
       if (!$("editTaskId").value) {
@@ -1084,7 +1239,7 @@
     container.appendChild(row);
   }
 
-  function addExamineeRow(data = { name: "", classType: "1V1班", examDetail: "" }) {
+  function addExamineeRow(data = { name: "", classType: "1V1班", examLevel: "", examMode: "定位模式", examExtra: "", examDetail: "" }) {
     const container = $("examStudentsContainer");
     const row = document.createElement("div");
     row.className = "sub-row-item exam-student-row";
@@ -1092,34 +1247,108 @@
       (c) => `<option value="${c}" ${c === data.classType ? "selected" : ""}>${c}</option>`
     ).join("");
 
+    // 若為舊資料僅有 examDetail，嘗試保留顯示於補充/自訂欄位
+    let initLevel = (data.examLevel || "").trim();
+    let initMode = (data.examMode || "").trim();
+    let initExtra = (data.examExtra || "").trim();
+    if (!initLevel && !initMode && !initExtra && data.examDetail) {
+      const raw = String(data.examDetail).replace(/\n/g, " ").trim();
+      if (raw.includes("姿態")) initMode = "姿態模式";
+      else if (raw.includes("GPS") || raw.includes("定位")) initMode = "定位模式";
+      else initMode = "不指定";
+      initExtra = raw;
+    }
+    if (!initMode) initMode = "定位模式";
+
+    const levels = getExamLevelsList();
+    const hasInitInList = !initLevel || levels.includes(initLevel);
+    const levelOptions = [
+      `<option value="">報考級別...</option>`,
+      ...levels.map((lv) => `<option value="${escapeHtml(lv)}" ${lv === initLevel ? "selected" : ""}>${escapeHtml(lv)}</option>`),
+      !hasInitInList ? `<option value="${escapeHtml(initLevel)}" selected>${escapeHtml(initLevel)}</option>` : ""
+    ].join("");
+
+    const modeList = ["定位模式", "姿態模式", "定位+姿態", "不指定"];
+    const modeOptions = modeList
+      .map((m) => `<option value="${m}" ${m === initMode ? "selected" : ""}>${m}</option>`)
+      .join("");
+
     row.innerHTML = `
-      <div class="sub-row-grid">
+      <div class="exam-row-grid">
         <input type="text" class="form-control ex-name-input" list="studentDatalist" placeholder="考生姓名 *" value="${escapeHtml(data.name)}" />
         <select class="form-control ex-class-select">${optionsHtml}</select>
-        <input type="text" class="form-control ex-detail-input" placeholder="報考級別 (如 I (GPS) / Ia(姿態))" value="${escapeHtml((data.examDetail || "").replace(/\n/g, " "))}" />
+        <select class="form-control ex-level-select">${levelOptions}</select>
+        <select class="form-control ex-mode-select">${modeOptions}</select>
         <button type="button" class="icon-remove-btn" title="移除此列">✕</button>
+      </div>
+      <div style="margin-top:6px;">
+        <input type="text" class="form-control ex-extra-input" style="font-size:0.84rem; min-height:34px; padding:5px 9px;" placeholder="補充備註或自訂級別 (選填，例如：補考 / G1.2.3)" value="${escapeHtml(initExtra)}" />
       </div>
     `;
 
     const nameInput = row.querySelector(".ex-name-input");
     const classSelect = row.querySelector(".ex-class-select");
+    const levelSelect = row.querySelector(".ex-level-select");
+    const modeSelect = row.querySelector(".ex-mode-select");
+    const extraInput = row.querySelector(".ex-extra-input");
+
     nameInput.addEventListener("change", () => {
-      const found = db.students.find((s) => s.name === nameInput.value.trim());
-      if (found && found.classType) {
-        classSelect.value = found.classType;
+      const known = getKnownStudentsList().find((s) => s.name === nameInput.value.trim());
+      if (known && known.classType) {
+        classSelect.value = known.classType;
       }
+      updateExamT3Preview();
     });
+
+    [nameInput, extraInput].forEach((el) => el.addEventListener("input", updateExamT3Preview));
+    [classSelect, levelSelect, modeSelect].forEach((el) => el.addEventListener("change", updateExamT3Preview));
 
     row.querySelector(".icon-remove-btn").addEventListener("click", () => {
       if (container.querySelectorAll(".exam-student-row").length > 1) {
         row.remove();
       } else {
         nameInput.value = "";
-        row.querySelector(".ex-detail-input").value = "";
+        levelSelect.value = "";
+        modeSelect.value = "定位模式";
+        extraInput.value = "";
       }
+      updateExamT3Preview();
     });
 
     container.appendChild(row);
+    updateExamT3Preview();
+  }
+
+  function readExamineesFromForm() {
+    const rows = Array.from(document.querySelectorAll("#examStudentsContainer .exam-student-row"));
+    return rows
+      .map((r) => {
+        const name = r.querySelector(".ex-name-input").value.trim();
+        const classType = r.querySelector(".ex-class-select").value;
+        const examLevel = r.querySelector(".ex-level-select").value.trim();
+        const examMode = r.querySelector(".ex-mode-select").value.trim();
+        const examExtra = r.querySelector(".ex-extra-input").value.trim();
+        const examDetail = formatExamineeDetailText({ examLevel, examMode, examExtra });
+        return { name, classType, examLevel, examMode, examExtra, examDetail };
+      })
+      .filter((s) => s.name !== "");
+  }
+
+  function updateExamT3Preview() {
+    const box = $("examT3PreviewContent");
+    if (!box) return;
+    const examinees = readExamineesFromForm();
+    const previewTask = {
+      startTime: $("inputStartTime").value || "",
+      endTime: $("inputEndTime").value || "",
+      examVenue: $("examVenue").value.trim(),
+      coachName: $("examCoach").value.trim(),
+      examinees: examinees.length > 0
+        ? examinees
+        : [{ name: "(尚未輸入考生)", classType: "1V1班", examLevel: "", examMode: "定位模式", examExtra: "" }]
+    };
+    const lines = formatExamLinesForT3(previewTask);
+    box.innerHTML = lines.map((ln) => `<div>${escapeHtml(ln)}</div>`).join("");
   }
 
   function addOtherCustomFieldRow(data = { label: "", value: "" }) {
@@ -1165,6 +1394,13 @@
     });
 
     $("btnSubmitForm").addEventListener("click", handleSaveDispatchForm);
+    $("btnQuickEditCatIcons").addEventListener("click", () => {
+      switchTab("settings");
+      setTimeout(() => {
+        const card = $("catIconsCard");
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
+    });
 
     document.querySelectorAll(".cat-btn").forEach((btn) => {
       btn.addEventListener("click", () => setCategory(btn.dataset.cat));
@@ -1183,6 +1419,27 @@
     $("btnAddTeachStudent").addEventListener("click", () => addTeachingStudentRow());
     $("btnAddExaminee").addEventListener("click", () => addExamineeRow());
     $("btnAddCustomField").addEventListener("click", () => addOtherCustomFieldRow());
+
+    // 陪考欄位變更即時同步「表3預覽」
+    ["inputStartTime", "inputEndTime", "examVenue", "examCoach"].forEach((id) => {
+      const el = $(id);
+      if (el) {
+        el.addEventListener("input", updateExamT3Preview);
+        el.addEventListener("change", updateExamT3Preview);
+      }
+    });
+
+    // 學員下拉快選預帶 (教學 & 陪考)
+    $("selQuickTeachStudent").addEventListener("change", (e) => {
+      if (!e.target.value) return;
+      quickPickStudentIntoForm("teaching", e.target.value);
+      e.target.value = "";
+    });
+    $("selQuickExamStudent").addEventListener("change", (e) => {
+      if (!e.target.value) return;
+      quickPickStudentIntoForm("exam", e.target.value);
+      e.target.value = "";
+    });
 
     $("chkHasTraffic").addEventListener("change", toggleTrafficBody);
     $("trafficDest").addEventListener("change", checkSameDayTrafficHint);
@@ -1269,6 +1526,8 @@
     const daysInMonth = new Date(year, month, 0).getDate();
     let count = 0;
 
+    pushUndoSnapshot("批次套用固定休假");
+
     for (let d = 1; d <= daysInMonth; d++) {
       const dt = new Date(year, month - 1, d);
       if (checkedDays.includes(dt.getDay())) {
@@ -1299,6 +1558,7 @@
     }
 
     if (currentCategory === "leave") {
+      pushUndoSnapshot(`修改 ${dateVal} 休假`);
       const isLeave = $("chkIsLeave").checked;
       const holidayName = $("leaveHolidayName").value.trim();
       const leaveNotes = $("leaveMemo").value.trim();
@@ -1438,22 +1698,30 @@
         });
       }
     } else if (currentCategory === "exam") {
-      const rows = Array.from(document.querySelectorAll("#examStudentsContainer .exam-student-row"));
-      const examinees = rows
-        .map((r) => ({
-          name: r.querySelector(".ex-name-input").value.trim(),
-          classType: r.querySelector(".ex-class-select").value,
-          examDetail: r.querySelector(".ex-detail-input").value.trim()
-        }))
-        .filter((s) => s.name !== "");
-
+      const examinees = readExamineesFromForm();
       if (examinees.length === 0) {
         showToast("請至少輸入一位陪考學員姓名");
         return;
       }
-      baseRecord.examVenue = $("examVenue").value.trim() || "弘光科技大學";
-      baseRecord.coachName = $("examCoach").value.trim() || db.settings.defaultCoach || "C. Chen_";
+      // 完全忠實保留使用者輸入的考場與教練 (若刻意清空就不強制塞回預設值)
+      baseRecord.examVenue = $("examVenue").value.trim();
+      baseRecord.coachName = $("examCoach").value.trim();
       baseRecord.examinees = examinees;
+
+      // 自動將陪考學員同步記憶至學員名冊，下次可直接預帶
+      examinees.forEach((ex) => {
+        const existing = db.students.find((x) => x.name === ex.name);
+        if (!existing) {
+          db.students.push({
+            id: uid("st"),
+            name: ex.name,
+            classType: ex.classType || "1V1班",
+            defaultArea: baseRecord.examVenue || "",
+            phone: "",
+            details: ex.examDetail || ""
+          });
+        }
+      });
     } else if (currentCategory === "other") {
       const title = $("otherTitle").value.trim();
       if (!title) {
@@ -1474,6 +1742,8 @@
       baseRecord.showOnTable2 = $("chkOtherShowT2").checked;
       baseRecord.table2Label = $("otherT2Label").value.trim() || title.split("\n")[0].slice(0, 2);
     }
+
+    pushUndoSnapshot(editingId ? `修改 ${dateVal} 任務` : `新增 ${dateVal} 任務`);
 
     if (editingId) {
       const idx = db.tasks.findIndex((t) => t.id === editingId);
@@ -1532,13 +1802,14 @@
       ).forEach((s) => addTeachingStudentRow(s));
       $("teachingExtraNote").value = t.studentExtraNote || "";
     } else if (t.category === "exam") {
-      $("examVenue").value = t.examVenue || "弘光科技大學";
-      $("examCoach").value = t.coachName || "";
+      $("examVenue").value = t.examVenue !== undefined ? t.examVenue : (db.settings.defaultExamVenue || "弘光科技大學");
+      $("examCoach").value = t.coachName !== undefined ? t.coachName : "";
       $("examStudentsContainer").innerHTML = "";
       (t.examinees && t.examinees.length > 0
         ? t.examinees
-        : [{ name: "", classType: "1V1班", examDetail: "" }]
+        : [{ name: "", classType: "1V1班", examLevel: "", examMode: "定位模式", examExtra: "" }]
       ).forEach((s) => addExamineeRow(s));
+      updateExamT3Preview();
     } else if (t.category === "other") {
       $("otherTitle").value = t.title || "";
       $("otherCustomFieldsContainer").innerHTML = "";
@@ -1599,6 +1870,7 @@
     const t = db.tasks.find((x) => x.id === taskId);
     if (!t) return;
     if (!confirm(`確定要刪除 ${t.date} 的這筆任務紀錄嗎？`)) return;
+    pushUndoSnapshot(`刪除 ${t.date} 任務`);
     db.tasks = db.tasks.filter((x) => x.id !== taskId);
     if ($("editTaskId").value === taskId) {
       clearAllFormInputsCleanly(true);
@@ -1647,6 +1919,7 @@
     });
 
     $("btnResetHeaderDefault").addEventListener("click", () => {
+      pushUndoSnapshot("恢復預設表頭");
       const target = $("headerEditTarget").value;
       if (!db.settings.headers.monthCustomTitles) db.settings.headers.monthCustomTitles = {};
       if (db.settings.headers.monthCustomTitles[currentMonth]) {
@@ -1670,6 +1943,7 @@
     });
 
     $("btnSaveHeaderModal").addEventListener("click", () => {
+      pushUndoSnapshot("修改報表表頭");
       const target = $("headerEditTarget").value;
       if (!db.settings.headers) db.settings.headers = JSON.parse(JSON.stringify(DEFAULT_HEADERS));
       if (!db.settings.headers.monthCustomTitles) db.settings.headers.monthCustomTitles = {};
@@ -1737,6 +2011,7 @@
     // 一鍵套用主題配色
     modal.querySelectorAll("[data-theme-preset]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        pushUndoSnapshot("套用主題配色");
         const preset = THEME_PRESETS[btn.dataset.themePreset] || DEFAULT_COLORS;
         db.settings.colors = { ...preset };
         syncPickersFromDb();
@@ -1770,6 +2045,7 @@
     });
 
     $("btnResetDefaultColors").addEventListener("click", () => {
+      pushUndoSnapshot("還原預設配色");
       db.settings.colors = { ...DEFAULT_COLORS };
       syncPickersFromDb();
       saveDatabase(db);
@@ -1819,16 +2095,7 @@
       return [`${timeRange} ${areaTag}`.trim(), ...stLines].join("\n");
     }
     if (t.category === "exam") {
-      const exLines = (t.examinees || []).map((ex) => {
-        const shortCls = EXAM_CLASS_SHORT[ex.classType] || ex.classType;
-        return `(${shortCls})${ex.name} ${ex.examDetail || ""}`.trim();
-      });
-      return [
-        t.startTime || "09:30",
-        ...exLines,
-        t.examVenue || "弘光科技大學",
-        `陪考教練_${t.coachName || db.settings.defaultCoach || "C. Chen_"}`
-      ].join("\n");
+      return formatExamLinesForT3(t).join("\n");
     }
     if (t.category === "aerial") {
       const timeRange = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
@@ -1879,25 +2146,62 @@
       db.tableOverrides.t1CustomRows = [];
     }
 
-    modalState = { autoTextSnapshot: "", activeBg: "", activeFg: "", extraBg: "#ffffff" };
+    modalState = {
+      autoTextSnapshot: "",
+      autoAmText: "",
+      autoPmText: "",
+      activeBg: "",
+      activeFg: "",
+      amBg: "",
+      pmBg: "",
+      extraBg: "#ffffff"
+    };
 
-    // [A] 表2 單格編輯
+    // [A] 表2 單格三區塊（日期 / 上午 / 下午）編輯
     if (modeKey === "t2") {
       const meta = db.dayMeta[itemKey] || {};
       const ov = db.tableOverrides.t2Cells[itemKey] || {};
       const dayTasks = getMonthTasks(currentMonth).filter((t) => t.date === itemKey);
-      const autoLines = getAutoTextLinesForT2(getTable2DayItems(dayTasks));
-      const autoText = autoLines.join("\n");
+      const autoSlot = getTable2DaySlots(dayTasks, meta, {});
 
-      modalState.autoTextSnapshot = autoText;
+      modalState.autoAmText = autoSlot.amText || "";
+      modalState.autoPmText = autoSlot.pmText || "";
       modalState.activeBg = ov.customBg || "";
       modalState.activeFg = ov.customFg || "";
+      modalState.amBg = ov.amBg || "";
+      modalState.pmBg = ov.pmBg || "";
 
-      $("cellCustomModalTitle").textContent = `📅 表2：${itemKey} 內容與顏色自訂`;
+      // 向下相容舊版 customText
+      let curAmText = ov.hasCustomSlots ? (ov.amText || "") : autoSlot.amText;
+      let curPmText = ov.hasCustomSlots ? (ov.pmText || "") : autoSlot.pmText;
+      if (!ov.hasCustomSlots && (ov.hasCustomText || (ov.customText && ov.customText.trim()))) {
+        const legacyLines = String(ov.customText || "").split("\n");
+        curAmText = legacyLines[0] || "";
+        curPmText = legacyLines.slice(1).join(" ") || "";
+      }
+
+      $("cellCustomModalTitle").textContent = `📅 表2：${itemKey} 上午/下午區塊與顏色自訂`;
       $("btnT2QuickToggleLeave").textContent = meta.isLeave ? "🌿 取消休假 (目前為休假)" : "🌿 設為休假日";
-      $("inputT2CellText").value = ov.hasCustomText ? (ov.customText || "") : (ov.customText || autoText);
+      $("inputT2AmText").value = curAmText;
+      $("inputT2PmText").value = curPmText;
 
       const syncT2ColorUi = () => {
+        $("inputT2AmBg").value = modalState.amBg || db.settings.colors.calExamBg || "#7030a0";
+        $("badgeT2AmBgState").textContent = modalState.amBg ? modalState.amBg : "跟隨整格";
+        $("badgeT2AmBgState").style.color = modalState.amBg ? "#0f62fe" : "#475569";
+        renderSwatchDots("swatchesT2AmBg", BG_SWATCH_PALETTE.slice(0, 8), modalState.amBg, (hex) => {
+          modalState.amBg = hex;
+          syncT2ColorUi();
+        });
+
+        $("inputT2PmBg").value = modalState.pmBg || db.settings.colors.calWorkBg || "#f7d0b3";
+        $("badgeT2PmBgState").textContent = modalState.pmBg ? modalState.pmBg : "跟隨整格";
+        $("badgeT2PmBgState").style.color = modalState.pmBg ? "#0f62fe" : "#475569";
+        renderSwatchDots("swatchesT2PmBg", BG_SWATCH_PALETTE.slice(0, 8), modalState.pmBg, (hex) => {
+          modalState.pmBg = hex;
+          syncT2ColorUi();
+        });
+
         $("inputT2CellBg").value = modalState.activeBg || db.settings.colors.calLeaveBg || "#c6dfb8";
         $("badgeT2BgState").textContent = modalState.activeBg ? `已選底色 ${modalState.activeBg}` : "使用系統預設底色";
         $("badgeT2BgState").style.color = modalState.activeBg ? "#0f62fe" : "#475569";
@@ -1916,6 +2220,10 @@
         });
       };
       syncT2ColorUi();
+      $("inputT2AmBg").oninput = (e) => { modalState.amBg = e.target.value; syncT2ColorUi(); };
+      $("inputT2PmBg").oninput = (e) => { modalState.pmBg = e.target.value; syncT2ColorUi(); };
+      $("btnClearT2AmBg").onclick = () => { modalState.amBg = ""; syncT2ColorUi(); };
+      $("btnClearT2PmBg").onclick = () => { modalState.pmBg = ""; syncT2ColorUi(); };
       $("inputT2CellBg").oninput = (e) => { modalState.activeBg = e.target.value; syncT2ColorUi(); };
       $("inputT2CellFg").oninput = (e) => { modalState.activeFg = e.target.value; syncT2ColorUi(); };
       $("btnClearT2Bg").onclick = () => { modalState.activeBg = ""; syncT2ColorUi(); };
@@ -1926,11 +2234,19 @@
     else if (modeKey === "t3_cell") {
       const meta = db.dayMeta[itemKey] || {};
       const ov = db.tableOverrides.t3Cells[itemKey] || {};
+      const dayTasksCount = db.tasks.filter((t) => t.date === itemKey).length;
       modalState.activeBg = ov.customBg || "";
       modalState.extraBg = ov.extraCellBg || "#ffffff";
 
-      $("cellCustomModalTitle").textContent = `🗓️ 表3：${itemKey} 單格底色與內容自訂`;
-      $("btnT3QuickToggleLeave").textContent = meta.isLeave ? "🌿 取消休假 (目前休假)" : "🌿 設為休假日";
+      $("cellCustomModalTitle").textContent = `🗓️ 表3：${itemKey} 單格底色、複製與內容`;
+      $("btnT3QuickToggleLeave").textContent = meta.isLeave ? "🌿 取消休假" : "🌿 設為休假";
+      $("btnT3CellCopyDay").textContent = dayTasksCount > 0 ? `📋 複製整日 (${dayTasksCount}筆)` : "📋 複製整日 (無任務)";
+      $("btnT3CellCopyDay").disabled = dayTasksCount === 0;
+      $("btnT3CellCopyDay").onclick = () => {
+        if (dayTasksCount === 0) return;
+        $("cellCustomModal").classList.remove("open");
+        openCopyDayModal(itemKey);
+      };
       $("inputT3Holiday").value = meta.holidayName || "";
       $("inputT3LeaveNotes").value = meta.leaveNotes || "";
       $("inputT3ExtraText").value = ov.extraCellText || "";
@@ -1993,6 +2309,10 @@
       $("inputT3TaskFg").oninput = (e) => { modalState.activeFg = e.target.value; syncT3TaskUi(); };
       $("btnClearT3TaskBg").onclick = () => { modalState.activeBg = ""; modalState.activeFg = ""; syncT3TaskUi(); };
 
+      $("btnT3TaskCopy").onclick = () => {
+        $("cellCustomModal").classList.remove("open");
+        openCopyModal(t.id);
+      };
       $("btnT3TaskOpenFullForm").onclick = () => {
         $("cellCustomModal").classList.remove("open");
         startEditTask(t.id);
@@ -2028,6 +2348,7 @@
         const isCustom = Boolean(targetRow && targetRow.isCustomRow);
         $("wrapDeleteT1CustomRow").style.display = isCustom ? "block" : "none";
         $("btnDeleteT1CustomRow").onclick = () => {
+          pushUndoSnapshot("刪除表1自訂列");
           db.tableOverrides.t1CustomRows = (db.tableOverrides.t1CustomRows || []).filter((x) => x.id !== itemKey);
           saveDatabase(db);
           $("cellCustomModal").classList.remove("open");
@@ -2085,6 +2406,7 @@
 
     const quickToggleLeave = () => {
       const dStr = $("cellCustomKey").value;
+      pushUndoSnapshot(`切換 ${dStr} 休假狀態`);
       const cur = db.dayMeta[dStr] || { isLeave: false, holidayName: "", leaveNotes: "" };
       cur.isLeave = !cur.isLeave;
       db.dayMeta[dStr] = cur;
@@ -2098,6 +2420,7 @@
     $("btnT3QuickToggleLeave").addEventListener("click", quickToggleLeave);
 
     $("btnResetCellOverride").addEventListener("click", () => {
+      pushUndoSnapshot("恢復單格預設內容與顏色");
       const modeKey = $("cellCustomTable").value;
       const itemKey = $("cellCustomKey").value;
       if (modeKey === "t2" && db.tableOverrides.t2Cells) {
@@ -2123,21 +2446,26 @@
     });
 
     $("btnSaveCellModal").addEventListener("click", () => {
+      pushUndoSnapshot("自訂表格內容與顏色");
       const modeKey = $("cellCustomTable").value;
       const itemKey = $("cellCustomKey").value;
 
       if (modeKey === "t2") {
-        const textVal = $("inputT2CellText").value.trim();
-        const textChanged = textVal !== modalState.autoTextSnapshot.trim();
+        const amText = $("inputT2AmText").value.trim();
+        const pmText = $("inputT2PmText").value.trim();
+        const slotsChanged = amText !== modalState.autoAmText.trim() || pmText !== modalState.autoPmText.trim();
         const prevOv = db.tableOverrides.t2Cells[itemKey] || {};
-        const keepCustomText = textChanged || Boolean(prevOv.hasCustomText);
+        const keepCustomSlots = slotsChanged || Boolean(prevOv.hasCustomSlots);
 
-        if (!keepCustomText && !modalState.activeBg && !modalState.activeFg) {
+        if (!keepCustomSlots && !modalState.activeBg && !modalState.activeFg && !modalState.amBg && !modalState.pmBg) {
           delete db.tableOverrides.t2Cells[itemKey];
         } else {
           db.tableOverrides.t2Cells[itemKey] = {
-            hasCustomText: keepCustomText,
-            customText: keepCustomText ? textVal : "",
+            hasCustomSlots: keepCustomSlots,
+            amText: keepCustomSlots ? amText : "",
+            pmText: keepCustomSlots ? pmText : "",
+            amBg: modalState.amBg,
+            pmBg: modalState.pmBg,
             customBg: modalState.activeBg,
             customFg: modalState.activeFg
           };
@@ -2215,23 +2543,57 @@
     });
   }
 
-  // ================= 複製與圖片預覽 Modal =================
+  // ================= 複製與圖片預覽 Modal (支援單筆任務複製 & 表3整日任務複製) =================
   function bindCopyModalEvents() {
     const close = () => {
       $("copyModal").classList.remove("open");
       copySourceTaskId = null;
+      copySourceDate = null;
     };
     $("btnCloseCopyModal").addEventListener("click", close);
     $("btnCancelCopy").addEventListener("click", close);
     $("btnConfirmCopy").addEventListener("click", () => {
-      if (!copySourceTaskId) return;
       const targetDate = $("copyTargetDate").value;
       if (!targetDate) {
         showToast("請選擇目標日期");
         return;
       }
+
+      if (copySourceDate) {
+        const dayTasks = db.tasks.filter((t) => t.date === copySourceDate);
+        if (dayTasks.length === 0) {
+          close();
+          return;
+        }
+        pushUndoSnapshot(`複製 ${copySourceDate} 整日任務至 ${targetDate}`);
+        dayTasks.forEach((src) => {
+          const cloned = JSON.parse(JSON.stringify(src));
+          cloned.id = uid("task");
+          cloned.date = targetDate;
+          if (
+            cloned.hasTraffic &&
+            cloned.routeMode !== "multistop" &&
+            db.tasks.some((t) => t.date === targetDate && t.hasTraffic && t.destination === cloned.destination)
+          ) {
+            cloned.hasTraffic = false;
+          }
+          db.tasks.push(cloned);
+        });
+        saveDatabase(db);
+        close();
+        if (!targetDate.startsWith(currentMonth)) {
+          setGlobalMonth(targetDate.slice(0, 7), false);
+        } else {
+          renderAll();
+        }
+        showToast(`📋 已複製 ${dayTasks.length} 筆任務至 ${targetDate}！`);
+        return;
+      }
+
+      if (!copySourceTaskId) return;
       const src = db.tasks.find((t) => t.id === copySourceTaskId);
       if (!src) return;
+      pushUndoSnapshot(`複製任務至 ${targetDate}`);
       const cloned = JSON.parse(JSON.stringify(src));
       cloned.id = uid("task");
       cloned.date = targetDate;
@@ -2260,8 +2622,22 @@
     const src = db.tasks.find((t) => t.id === taskId);
     if (!src) return;
     copySourceTaskId = taskId;
-    $("copyModalDesc").textContent = `來源：${src.date} ${getTaskSummaryTitle(src)}`;
+    copySourceDate = null;
+    $("copyModalDesc").textContent = `單筆複製來源：${src.date} ${getTaskSummaryTitle(src)}`;
     $("copyTargetDate").value = src.date;
+    $("copyModal").classList.add("open");
+  }
+
+  function openCopyDayModal(dateStr) {
+    const count = db.tasks.filter((t) => t.date === dateStr).length;
+    if (count === 0) {
+      showToast(`${dateStr} 當日沒有任務可複製`);
+      return;
+    }
+    copySourceTaskId = null;
+    copySourceDate = dateStr;
+    $("copyModalDesc").textContent = `整日複製來源：${dateStr} 的全部 ${count} 筆任務`;
+    $("copyTargetDate").value = dateStr;
     $("copyModal").classList.add("open");
   }
 
@@ -2285,6 +2661,7 @@
   // ================= 總渲染協調器 =================
   function renderAll() {
     applyThemeColors();
+    applyCategoryIcons();
     renderStudentDatalist();
     renderRouteAndAreaQuickChips();
     renderStatsAndBadges();
@@ -2296,12 +2673,116 @@
     requestAnimationFrame(applyMobileReportZoom);
   }
 
+  // 彙整所有曾輸入過的學員（學員名冊 + 歷史教學/陪考任務），供一鍵預帶！
+  function getKnownStudentsList() {
+    const map = new Map();
+    (db.students || []).forEach((s) => {
+      const name = (s.name || "").trim();
+      if (!name) return;
+      map.set(name, {
+        name,
+        classType: s.classType || "1V1班",
+        defaultArea: s.defaultArea || "",
+        details: s.details || ""
+      });
+    });
+    // 從最新任務往回掃描，補上未在名冊中但曾經輸入過的學員
+    for (let i = db.tasks.length - 1; i >= 0; i--) {
+      const t = db.tasks[i];
+      if (t.category === "teaching" && Array.isArray(t.studentsList)) {
+        t.studentsList.forEach((s) => {
+          const name = (s.name || "").trim();
+          if (name && !map.has(name)) {
+            map.set(name, {
+              name,
+              classType: s.classType || "1V1班",
+              defaultArea: t.teachingArea || "",
+              details: t.studentExtraNote || s.detail || ""
+            });
+          }
+        });
+      } else if (t.category === "exam" && Array.isArray(t.examinees)) {
+        t.examinees.forEach((ex) => {
+          const name = (ex.name || "").trim();
+          if (name && !map.has(name)) {
+            map.set(name, {
+              name,
+              classType: ex.classType || "1V1班",
+              defaultArea: t.examVenue || "",
+              details: formatExamineeDetailText(ex)
+            });
+          }
+        });
+      }
+    }
+    return Array.from(map.values());
+  }
+
+  function quickPickStudentIntoForm(mode, studentName) {
+    const found = getKnownStudentsList().find((s) => s.name === studentName);
+    if (!found) return;
+
+    if (mode === "teaching") {
+      const rows = Array.from(document.querySelectorAll("#teachingStudentsContainer .teach-student-row"));
+      let targetRow = rows.find((r) => !r.querySelector(".st-name-input").value.trim());
+      if (!targetRow) {
+        addTeachingStudentRow({ name: found.name, classType: found.classType, detail: "" });
+      } else {
+        targetRow.querySelector(".st-name-input").value = found.name;
+        targetRow.querySelector(".st-class-select").value = found.classType || "1V1班";
+      }
+      if (found.details && !$("teachingExtraNote").value.trim()) {
+        $("teachingExtraNote").value = found.details;
+      }
+      showToast(`⚡ 已預帶學員「${found.name}」(${found.classType})`);
+    } else if (mode === "exam") {
+      const rows = Array.from(document.querySelectorAll("#examStudentsContainer .exam-student-row"));
+      let targetRow = rows.find((r) => !r.querySelector(".ex-name-input").value.trim());
+      if (!targetRow) {
+        addExamineeRow({ name: found.name, classType: found.classType, examLevel: "", examMode: "定位模式", examExtra: "" });
+      } else {
+        targetRow.querySelector(".ex-name-input").value = found.name;
+        targetRow.querySelector(".ex-class-select").value = found.classType || "1V1班";
+      }
+      updateExamT3Preview();
+      showToast(`⚡ 已預帶陪考學員「${found.name}」(${found.classType})`);
+    }
+  }
+
   function renderStudentDatalist() {
+    const known = getKnownStudentsList();
     const dl = $("studentDatalist");
-    if (!dl) return;
-    dl.innerHTML = db.students
-      .map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.classType)} - ${escapeHtml(s.defaultArea || "")}</option>`)
-      .join("");
+    if (dl) {
+      dl.innerHTML = known
+        .map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.classType)} ${s.defaultArea ? "- " + escapeHtml(s.defaultArea) : ""}</option>`)
+        .join("");
+    }
+
+    const renderBar = (barId, selId, chipsId, mode) => {
+      const bar = $(barId);
+      const sel = $(selId);
+      const chips = $(chipsId);
+      if (!bar || !sel || !chips) return;
+
+      if (known.length === 0) {
+        bar.style.display = "none";
+        return;
+      }
+      bar.style.display = "block";
+      sel.innerHTML = `<option value="">▾ 從歷史名單快選 (${known.length}人)...</option>` +
+        known.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)} (${escapeHtml(s.classType)})</option>`).join("");
+
+      const topList = known.slice(0, 14);
+      chips.innerHTML = topList
+        .map((s) => `<button type="button" class="chip-btn" data-qst-name="${escapeHtml(s.name)}">👤 ${escapeHtml(s.name)}</button>`)
+        .join("");
+      chips.querySelectorAll("[data-qst-name]").forEach((btn) => {
+        btn.addEventListener("click", () => quickPickStudentIntoForm(mode, btn.dataset.qstName));
+      });
+    };
+
+    renderBar("teachingStudentQuickBar", "selQuickTeachStudent", "teachingStudentChips", "teaching");
+    renderBar("examStudentQuickBar", "selQuickExamStudent", "examStudentChips", "exam");
   }
 
   function getMonthTasks(ym) {
@@ -2432,24 +2913,25 @@
     const cExam = mTasks.filter((t) => t.category === "exam").length;
     const cOther = mTasks.filter((t) => t.category === "other").length;
 
+    const icons = getCategoryIcons();
     $("workbenchStats").innerHTML = `
       <div class="stat-card aerial">
-        <div class="stat-label">🚁 航拍任務</div>
+        <div class="stat-label">${escapeHtml(icons.aerial)} 航拍任務</div>
         <div class="stat-value">${cAerial} <span style="font-size:0.84rem;font-weight:600;">場</span></div>
         <div class="stat-sub">本月航拍案</div>
       </div>
       <div class="stat-card teaching">
-        <div class="stat-label">🎓 教學課程</div>
+        <div class="stat-label">${escapeHtml(icons.teaching)} 教學課程</div>
         <div class="stat-value">${cTeach} <span style="font-size:0.84rem;font-weight:600;">堂</span></div>
         <div class="stat-sub">團班 / 1V1</div>
       </div>
       <div class="stat-card exam">
-        <div class="stat-label">🏅 陪考場次</div>
+        <div class="stat-label">${escapeHtml(icons.exam)} 陪考場次</div>
         <div class="stat-value">${cExam} <span style="font-size:0.84rem;font-weight:600;">場</span></div>
         <div class="stat-sub">考照陪考</div>
       </div>
       <div class="stat-card leave">
-        <div class="stat-label">🌿 排休天數</div>
+        <div class="stat-label">${escapeHtml(icons.leave)} 排休天數</div>
         <div class="stat-value">${leaveDays} <span style="font-size:0.84rem;font-weight:600;">天</span></div>
         <div class="stat-sub">參考 ${db.settings.monthlyLeaveTarget} 天 (其他 ${cOther} 筆)</div>
       </div>
@@ -2471,8 +2953,8 @@
       return `【${t.teachingArea}】${names}`;
     }
     if (t.category === "exam") {
-      const names = (t.examinees || []).map((s) => `(${EXAM_CLASS_SHORT[s.classType] || s.classType})${s.name} ${s.examDetail || ""}`.trim()).join("、");
-      return `【${t.examVenue}】${names}`;
+      const names = (t.examinees || []).map((s) => `(${formatExamClassLabel(s.classType)})${s.name} ${formatExamineeDetailText(s)}`.trim()).join("、");
+      return `${t.examVenue ? `【${t.examVenue}】` : "【陪考】"}${names}`;
     }
     return (t.title || "其他事項").replace(/\n/g, " / ");
   }
@@ -2540,7 +3022,8 @@
       }
 
       const headerBadges = [];
-      if (meta.isLeave) headerBadges.push(`<span class="cat-badge leave">🌿 休假</span>`);
+      const icons = getCategoryIcons();
+      if (meta.isLeave) headerBadges.push(`<span class="cat-badge leave">${escapeHtml(icons.leave)} 休假</span>`);
       if (meta.holidayName) headerBadges.push(`<span style="color:#dc2626;font-weight:800;">㊗️ ${escapeHtml(meta.holidayName)}</span>`);
       if (meta.leaveNotes) headerBadges.push(`<span style="color:#991b1b;font-size:0.8rem;">📌 ${escapeHtml(meta.leaveNotes.replace(/\n/g, " / "))}</span>`);
 
@@ -2654,7 +3137,7 @@
       return `
         <div class="t1-trip-block">
           <div class="t1-route-line">${escapeHtml(chain.join("——"))}</div>
-          <div class="t1-sub-line" style="padding-left:16px; gap:8px; flex-wrap:wrap;">
+          <div class="t1-sub-line-multi">
             <span>${escapeHtml(brs.join(" —— "))}</span>
             ${noteHtml}
           </div>
@@ -2667,11 +3150,17 @@
     const midNote = t.trafficNote ? `<span class="t1-sub-note">${escapeHtml(t.trafficNote)}</span>` : `<span class="t1-sub-note"></span>`;
     return `
       <div class="t1-trip-block">
-        <div class="t1-route-line">${escapeHtml(t.origin)}——${escapeHtml(t.destination)}——${escapeHtml(t.origin)}</div>
+        <div class="t1-route-line-aligned">
+          <span class="t1-pt-origin">${escapeHtml(t.origin)}</span>
+          <span class="t1-dash-bar"></span>
+          <span class="t1-pt-mid">${escapeHtml(t.destination)}</span>
+          <span class="t1-dash-bar"></span>
+          <span class="t1-pt-origin">${escapeHtml(t.origin)}</span>
+        </div>
         <div class="t1-sub-line">
-          <span>${escapeHtml(leftBr)}</span>
+          <span class="t1-sub-km-l">${escapeHtml(leftBr)}</span>
           ${midNote}
-          <span>${escapeHtml(rightBr)}</span>
+          <span class="t1-sub-km-r">${escapeHtml(rightBr)}</span>
         </div>
       </div>
     `;
@@ -2813,6 +3302,7 @@
       showToast("請輸入其他費用說明與正確金額");
       return;
     }
+    pushUndoSnapshot(`新增其他費用 ${desc}`);
     db.otherExpenses.push({
       id: uid("exp"),
       yearMonth: currentMonth,
@@ -2848,6 +3338,7 @@
 
     box.querySelectorAll("[data-del-exp]").forEach((b) =>
       b.addEventListener("click", () => {
+        pushUndoSnapshot("刪除其他費用");
         db.otherExpenses = db.otherExpenses.filter((x) => x.id !== b.dataset.delExp);
         saveDatabase(db);
         renderAll();
@@ -2936,8 +3427,144 @@
     };
   }
 
+  // 計算表2單日固定「三區塊」（日期 / 上午 / 下午）的文字與配色，供 HTML、Canvas 與 Excel 共用！
+  function getTable2DaySlots(dayTasks, meta, ov) {
+    const c = { ...DEFAULT_COLORS, ...((db.settings && db.settings.colors) || {}) };
+    const m = meta || {};
+    const o = ov || {};
+
+    const amTasks = [];
+    const pmTasks = [];
+
+    (dayTasks || []).forEach((t) => {
+      if (t.category === "other" && !t.showOnTable2) return;
+      const isPm = (t.startTime || "09:00") >= "12:30";
+      if (isPm) pmTasks.push(t);
+      else amTasks.push(t);
+    });
+
+    const summarizeHalf = (tasksArr) => {
+      if (tasksArr.length === 0) return { text: "", kind: "empty", task: null, isBlue: false };
+      const examT = tasksArr.find((t) => t.category === "exam");
+      if (examT) return { text: "陪考", kind: "exam", task: examT, isBlue: false };
+      const aerialT = tasksArr.find((t) => t.category === "aerial");
+      if (aerialT) {
+        const firstLine = (aerialT.projectName || "").split("\n")[0];
+        return { text: aerialT.shortLocation || firstLine.slice(0, 2) || "航拍", kind: "aerial", task: aerialT, isBlue: false };
+      }
+      const labels = [];
+      tasksArr.forEach((t) => {
+        const lbl = t.category === "teaching"
+          ? (t.table2Region || t.teachingArea || "教學")
+          : (t.table2Label || (t.title || "").split("\n")[0] || "其他");
+        if (lbl && !labels.includes(lbl)) labels.push(lbl);
+      });
+      const joined = labels.join("/");
+      return { text: joined, kind: "work", task: tasksArr[0], isBlue: joined === "中彰" };
+    };
+
+    const amSum = summarizeHalf(amTasks);
+    const pmSum = summarizeHalf(pmTasks);
+    const hasAnyWork = amTasks.length > 0 || pmTasks.length > 0;
+
+    let baseBg = "#ffffff";
+    let dateFg = "#111111";
+    let amBannerBg = "";
+    let amBg = "";
+    let pmBg = "";
+    let amFg = "";
+    let pmFg = "";
+
+    const isFullAerial = amSum.kind === "aerial" && pmSum.kind === "empty";
+    const isFullExam = amSum.kind === "exam" && pmSum.kind === "empty";
+
+    if (isFullAerial) {
+      baseBg = (amSum.task && amSum.task.customBg) || c.calAerialBg;
+      dateFg = (amSum.task && amSum.task.customFg) || c.calAerialText;
+      amFg = dateFg;
+    } else if (isFullExam) {
+      baseBg = (amSum.task && amSum.task.customBg) || c.calExamBg;
+      dateFg = (amSum.task && amSum.task.customFg) || c.calExamText;
+      amFg = dateFg;
+    } else if (hasAnyWork) {
+      baseBg = c.calWorkBg;
+      if (amSum.kind === "exam") {
+        amBannerBg = (amSum.task && amSum.task.customBg) || c.calExamBg;
+        dateFg = (amSum.task && amSum.task.customFg) || c.calExamText;
+        amFg = dateFg;
+      } else if (amSum.kind === "aerial") {
+        amBannerBg = (amSum.task && amSum.task.customBg) || c.calAerialBg;
+        dateFg = (amSum.task && amSum.task.customFg) || c.calAerialText;
+        amFg = dateFg;
+      }
+      if (pmSum.kind === "exam") {
+        pmBg = (pmSum.task && pmSum.task.customBg) || c.calExamBg;
+        pmFg = (pmSum.task && pmSum.task.customFg) || c.calExamText;
+      } else if (pmSum.kind === "aerial") {
+        pmBg = (pmSum.task && pmSum.task.customBg) || c.calAerialBg;
+        pmFg = (pmSum.task && pmSum.task.customFg) || c.calAerialText;
+      }
+    } else if (m.isLeave) {
+      baseBg = c.calLeaveBg;
+    }
+
+    let amText = amSum.text;
+    let pmText = pmSum.text;
+    let amIsBlue = amSum.isBlue;
+    let pmIsBlue = pmSum.isBlue;
+
+    // 套用使用者自訂覆寫
+    if (o.hasCustomSlots) {
+      amText = o.amText || "";
+      pmText = o.pmText || "";
+      amIsBlue = amText === "中彰";
+      pmIsBlue = pmText === "中彰";
+    } else if (o.hasCustomText || (o.customText !== undefined && o.customText !== "")) {
+      const legacyLines = String(o.customText || "").split("\n");
+      amText = legacyLines[0] || "";
+      pmText = legacyLines.slice(1).join(" ") || "";
+      amIsBlue = amText === "中彰";
+      pmIsBlue = pmText === "中彰";
+    }
+
+    if (o.customBg) {
+      baseBg = o.customBg;
+      amBannerBg = "";
+    }
+    if (o.amBg) {
+      amBannerBg = "";
+      amBg = o.amBg;
+      amFg = o.customFg || getContrastTextColor(o.amBg);
+    }
+    if (o.pmBg) {
+      pmBg = o.pmBg;
+      pmFg = o.customFg || getContrastTextColor(o.pmBg);
+    }
+    if (o.customFg) {
+      dateFg = o.customFg;
+      amFg = o.customFg;
+      pmFg = o.customFg;
+      amIsBlue = false;
+      pmIsBlue = false;
+    }
+
+    return {
+      baseBg,
+      dateFg,
+      amBannerBg,
+      amBg,
+      pmBg,
+      amText,
+      pmText,
+      amFg,
+      pmFg,
+      amIsBlue,
+      pmIsBlue
+    };
+  }
+
   // =========================================================================
-  // 表2：簡明任務休假月曆 (單格改字、改底色 100% 保留原有航拍/陪考內容)
+  // 表2：簡明任務休假月曆 (固定三區塊：日期 / 上午 / 下午，完全對齊！)
   // =========================================================================
   function renderTable2() {
     const paper = $("reportTable2Paper");
@@ -2947,6 +3574,7 @@
     const weeks = buildMondayFirstCalendarWeeks(currentMonth);
     const mTasks = getMonthTasks(currentMonth);
     const cellOvs = (db.tableOverrides && db.tableOverrides.t2Cells) || {};
+    const c = { ...DEFAULT_COLORS, ...((db.settings && db.settings.colors) || {}) };
 
     let tbodyHtml = "";
     weeks.forEach((week) => {
@@ -2964,131 +3592,25 @@
         const ov = cellOvs[cell.dateStr] || {};
         const meta = db.dayMeta[cell.dateStr] || {};
         const dayTasks = mTasks.filter((t) => t.date === cell.dateStr);
-        const info = getTable2DayItems(dayTasks);
         const dateLabel = `${cell.month}/${cell.day}`;
+        const slot = getTable2DaySlots(dayTasks, meta, ov);
 
-        const hasCustomText = ov.hasCustomText === true || (ov.customText !== undefined && ov.customText !== "");
-        if (hasCustomText || ov.customBg || ov.customFg) {
-          const isFullAerial = info.aerialList.length > 0 && info.examList.length === 0 && info.regions.length === 0;
-          const isFullExam = info.examList.length > 0 && info.regions.length === 0 && info.aerialList.length === 0;
-          const hasAnyWork = info.examList.length > 0 || info.aerialList.length > 0 || info.regions.length > 0;
+        const dateSlotBg = slot.amBannerBg ? `background-color:${escapeHtml(slot.amBannerBg)};` : "";
+        const amSlotBg = slot.amBannerBg
+          ? `background-color:${escapeHtml(slot.amBannerBg)};`
+          : (slot.amBg ? `background-color:${escapeHtml(slot.amBg)};` : "");
+        const pmSlotBg = slot.pmBg ? `background-color:${escapeHtml(slot.pmBg)};` : "";
 
-          let baseCls = "t2-cell-blank";
-          if (isFullAerial) baseCls = "t2-cell-aerial-full";
-          else if (isFullExam) baseCls = "t2-cell-exam-full";
-          else if (hasAnyWork) baseCls = "t2-cell-work";
-          else if (meta.isLeave) baseCls = "t2-cell-leave";
-
-          const inlineStyle = [
-            ov.customBg ? `background-color:${escapeHtml(ov.customBg)} !important;` : "",
-            ov.customFg ? `color:${escapeHtml(ov.customFg)} !important;` : ""
-          ].join("");
-
-          const linesToShow = hasCustomText
-            ? String(ov.customText || "").split("\n").filter(Boolean)
-            : getAutoTextLinesForT2(info);
-
-          const bodyContent = linesToShow
-            .map((ln) => {
-              const isBlue = !ov.customFg && !isFullAerial && !isFullExam && ln === "中彰";
-              const fgStyle = ov.customFg
-                ? `style="color:${escapeHtml(ov.customFg)};"`
-                : (isFullAerial || isFullExam ? `style="color:inherit;"` : "");
-              return `<div class="t2-region-text ${isBlue ? "blue-text" : ""}" ${fgStyle}>${escapeHtml(ln)}</div>`;
-            })
-            .join("");
-
-          tbodyHtml += `
-            <td class="${baseCls}" style="${inlineStyle}" data-t2-date="${cell.dateStr}">
-              <div class="t2-cell-inner">
-                <div class="t2-top-date">${dateLabel}</div>
-                <div class="t2-regions-stack">${bodyContent}</div>
-              </div>
-            </td>
-          `;
-          return;
-        }
-
-        if (info.aerialList.length > 0 && info.examList.length === 0 && info.regions.length === 0) {
-          const t0 = info.aerialList[0];
-          const firstLine = (t0.projectName || "").split("\n")[0];
-          const loc = t0.shortLocation || firstLine.slice(0, 2);
-          const customStyle = t0.customBg ? `style="background-color:${escapeHtml(t0.customBg)};color:${escapeHtml(t0.customFg || "#fff")};"` : "";
-          tbodyHtml += `
-            <td class="t2-cell-aerial-full" ${customStyle} data-t2-date="${cell.dateStr}">
-              <div class="t2-cell-inner">
-                <div class="t2-top-date">${dateLabel}</div>
-                <div class="t2-regions-stack">
-                  <div class="t2-region-text" style="color:inherit;">${escapeHtml(loc)}</div>
-                </div>
-              </div>
-            </td>
-          `;
-          return;
-        }
-
-        if (info.examList.length > 0 && info.regions.length === 0 && info.aerialList.length === 0) {
-          const t0 = info.examList[0];
-          const customStyle = t0.customBg ? `style="background-color:${escapeHtml(t0.customBg)};color:${escapeHtml(t0.customFg || "#fff")};"` : "";
-          tbodyHtml += `
-            <td class="t2-cell-exam-full" ${customStyle} data-t2-date="${cell.dateStr}">
-              <div class="t2-cell-inner">
-                <div class="t2-top-date">${dateLabel}</div>
-                <div class="t2-regions-stack">
-                  <div class="t2-region-text" style="color:inherit;">陪考</div>
-                </div>
-              </div>
-            </td>
-          `;
-          return;
-        }
-
-        const hasAnyDisplayWork =
-          info.examList.length > 0 || info.aerialList.length > 0 || info.regions.length > 0;
-        let tdClass = "t2-cell-blank";
-        if (hasAnyDisplayWork) {
-          tdClass = "t2-cell-work";
-        } else if (meta.isLeave) {
-          tdClass = "t2-cell-leave";
-        }
-
-        let innerHtml = "";
-        if (info.examList.length > 0) {
-          const t0 = info.examList[0];
-          const cStyle = t0.customBg ? `style="background:${escapeHtml(t0.customBg)};color:${escapeHtml(t0.customFg || "#fff")};"` : "";
-          innerHtml += `
-            <div class="t2-block-band purple" ${cStyle}>
-              <div style="font-size:1.4rem; font-weight:600;">${dateLabel}</div>
-              <div>陪考</div>
-            </div>
-          `;
-        } else if (info.aerialList.length > 0) {
-          const t0 = info.aerialList[0];
-          const loc = t0.shortLocation || "航拍";
-          const cStyle = t0.customBg ? `style="background:${escapeHtml(t0.customBg)};color:${escapeHtml(t0.customFg || "#fff")};"` : "";
-          innerHtml += `
-            <div class="t2-block-band blue" ${cStyle}>
-              <div style="font-size:1.4rem; font-weight:600;">${dateLabel}</div>
-              <div>${escapeHtml(loc)}</div>
-            </div>
-          `;
-        } else {
-          innerHtml += `<div class="t2-top-date">${dateLabel}</div>`;
-        }
-
-        if (info.regions.length > 0) {
-          const regHtml = info.regions
-            .map(
-              (r) =>
-                `<div class="t2-region-text ${r.isBlueText ? "blue-text" : ""}">${escapeHtml(r.label)}</div>`
-            )
-            .join("");
-          innerHtml += `<div class="t2-regions-stack">${regHtml}</div>`;
-        }
+        const amColor = slot.amFg || (slot.amIsBlue ? c.t2BlueText : c.t2NormalText);
+        const pmColor = slot.pmFg || (slot.pmIsBlue ? c.t2BlueText : c.t2NormalText);
 
         tbodyHtml += `
-          <td class="${tdClass}" data-t2-date="${cell.dateStr}">
-            <div class="t2-cell-inner">${innerHtml}</div>
+          <td style="background-color:${escapeHtml(slot.baseBg)};" data-t2-date="${cell.dateStr}" title="點擊可編輯上午/下午文字與底色">
+            <div class="t2-cell-inner">
+              <div class="t2-slot-date" style="${dateSlotBg} color:${escapeHtml(slot.dateFg)};">${dateLabel}</div>
+              <div class="t2-slot-am" style="${amSlotBg} color:${escapeHtml(amColor)};">${escapeHtml(slot.amText)}</div>
+              <div class="t2-slot-pm" style="${pmSlotBg} color:${escapeHtml(pmColor)};">${escapeHtml(slot.pmText)}</div>
+            </div>
           </td>
         `;
       });
@@ -3187,7 +3709,15 @@
 
           if (t.category === "teaching") {
             const bgClass =
-              t.cardColor === "pink" ? "bg-pink" : t.cardColor === "yellow" ? "bg-yellow" : "bg-blue";
+              t.cardColor === "pink"
+                ? "bg-pink"
+                : t.cardColor === "yellow"
+                  ? "bg-yellow"
+                  : t.cardColor === "green"
+                    ? "bg-green"
+                    : t.cardColor === "purple"
+                      ? "bg-purple"
+                      : "bg-blue";
             if (hasCustomT3) {
               eventsHtml += `
                 <div class="t3-event-block t3-event-teaching ${bgClass}" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
@@ -3215,25 +3745,18 @@
           } else if (t.category === "exam") {
             if (hasCustomT3) {
               eventsHtml += `
-                <div class="t3-event-block t3-event-exam" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
+                <div class="t3-event-block t3-event-exam" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改文字、顏色或複製到其他日期">
                   <div style="white-space:pre-line;">${escapeHtml(t.customT3Text)}</div>
                 </div>
               `;
             } else {
-              const exLines = (t.examinees || [])
-                .map((ex) => {
-                  const shortCls = EXAM_CLASS_SHORT[ex.classType] || ex.classType;
-                  const detailHtml = escapeHtml(ex.examDetail || "").replace(/\n/g, "<br>");
-                  return `<div>(${escapeHtml(shortCls)})${escapeHtml(ex.name)} ${detailHtml}</div>`;
-                })
+              const examLinesHtml = formatExamLinesForT3(t)
+                .map((ln) => `<div>${escapeHtml(ln)}</div>`)
                 .join("");
 
               eventsHtml += `
-                <div class="t3-event-block t3-event-exam" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
-                  <div>${escapeHtml(t.startTime || "09:30")}</div>
-                  ${exLines}
-                  <div>${escapeHtml(t.examVenue || "弘光科技大學")}</div>
-                  <div>陪考教練_${escapeHtml(t.coachName || db.settings.defaultCoach)}</div>
+                <div class="t3-event-block t3-event-exam" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改文字、顏色或複製到其他日期">
+                  ${examLinesHtml}
                 </div>
               `;
             }
@@ -3406,6 +3929,32 @@
     $("routePresetCard").scrollIntoView({ behavior: "smooth" });
   }
 
+  function resetStudentDirForm() {
+    $("editStudentId").value = "";
+    $("studentFormCardTitle").textContent = "👥 學員名冊與詳細資料建檔";
+    $("btnAddStudentDir").textContent = "+ 新增 / 更新學員";
+    $("btnCancelEditStudent").style.display = "none";
+    $("newStName").value = "";
+    $("newStClass").value = "團體班";
+    $("newStArea").value = "中彰";
+    $("newStDetails").value = "";
+  }
+
+  function startEditStudentDir(stId) {
+    const st = db.students.find((s) => s.id === stId);
+    if (!st) return;
+    $("editStudentId").value = st.id;
+    $("studentFormCardTitle").textContent = `✏️ 編輯學員：${st.name}`;
+    $("btnAddStudentDir").textContent = "💾 儲存學員修改";
+    $("btnCancelEditStudent").style.display = "inline-flex";
+    $("newStName").value = st.name || "";
+    $("newStClass").value = CLASS_TYPES.includes(st.classType) ? st.classType : "1V1班";
+    $("newStArea").value = st.defaultArea || "";
+    $("newStDetails").value = st.details || "";
+    $("studentDirCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("newStName").focus();
+  }
+
   function renderSettingsTab() {
     $("setDefaultOrigin").value = db.settings.defaultOrigin || "鹿港";
     $("setMonthlyLeaveTarget").value = db.settings.monthlyLeaveTarget ?? 12;
@@ -3460,6 +4009,7 @@
     );
     rtTable.querySelectorAll("[data-del-rt]").forEach((b) =>
       b.addEventListener("click", () => {
+        pushUndoSnapshot("刪除常用路線");
         db.routes = db.routes.filter((r) => r.id !== b.dataset.delRt);
         if ($("editRouteId").value === b.dataset.delRt) resetRoutePresetForm();
         saveDatabase(db);
@@ -3475,7 +4025,7 @@
           <th>班別</th>
           <th>區域</th>
           <th>詳細資料</th>
-          <th></th>
+          <th>操作</th>
         </tr>
       </thead>
       <tbody>
@@ -3487,25 +4037,95 @@
             <td>${escapeHtml(s.classType)}</td>
             <td>${escapeHtml(s.defaultArea || "—")}</td>
             <td>${escapeHtml(s.details || "—")}</td>
-            <td><button type="button" class="btn btn-sm btn-danger" data-del-st="${s.id}">✕</button></td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn btn-sm btn-secondary" data-edit-st="${s.id}" style="padding:3px 7px;">編輯</button>
+              <button type="button" class="btn btn-sm btn-danger" data-del-st="${s.id}" style="padding:3px 7px;">✕</button>
+            </td>
           </tr>
         `
           )
           .join("")}
       </tbody>
     `;
+    stTable.querySelectorAll("[data-edit-st]").forEach((b) =>
+      b.addEventListener("click", () => startEditStudentDir(b.dataset.editSt))
+    );
     stTable.querySelectorAll("[data-del-st]").forEach((b) =>
       b.addEventListener("click", () => {
+        pushUndoSnapshot("刪除學員名冊資料");
         db.students = db.students.filter((s) => s.id !== b.dataset.delSt);
+        if ($("editStudentId").value === b.dataset.delSt) {
+          resetStudentDirForm();
+        }
         saveDatabase(db);
         renderAll();
       })
     );
+
+    // 渲染客製化陪考報考級別標籤
+    const levelsWrap = $("examLevelsTags");
+    if (levelsWrap) {
+      const levels = getExamLevelsList();
+      levelsWrap.innerHTML = levels
+        .map(
+          (lv, idx) => `
+          <span class="chip-btn" style="cursor:default; display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
+            <span>${escapeHtml(lv)}</span>
+            <button type="button" data-del-exlv="${idx}" style="border:none; background:none; color:#dc2626; font-weight:800; cursor:pointer; padding:0 2px;" title="移除此級別">✕</button>
+          </span>
+        `
+        )
+        .join("");
+      levelsWrap.querySelectorAll("[data-del-exlv]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.delExlv);
+          const cur = [...getExamLevelsList()];
+          if (cur.length <= 1) {
+            showToast("至少需保留一個報考級別選項");
+            return;
+          }
+          pushUndoSnapshot(`移除報考級別 ${cur[i]}`);
+          cur.splice(i, 1);
+          db.settings.examLevels = cur;
+          saveDatabase(db);
+          refreshExamLevelDropdownsInForm();
+          renderSettingsTab();
+          showToast("🗑️ 已移除報考級別");
+        });
+      });
+    }
+
+    const clsModeSel = $("setExamClassDisplayMode");
+    if (clsModeSel) {
+      clsModeSel.value = db.settings.examClassDisplayMode || "full";
+    }
+
+    // 同步五大分類符號輸入框
+    const catIcons = getCategoryIcons();
+    if ($("catIconAerial")) $("catIconAerial").value = catIcons.aerial;
+    if ($("catIconTeaching")) $("catIconTeaching").value = catIcons.teaching;
+    if ($("catIconExam")) $("catIconExam").value = catIcons.exam;
+    if ($("catIconOther")) $("catIconOther").value = catIcons.other;
+    if ($("catIconLeave")) $("catIconLeave").value = catIcons.leave;
+  }
+
+  function refreshExamLevelDropdownsInForm() {
+    const levels = getExamLevelsList();
+    document.querySelectorAll("#examStudentsContainer .ex-level-select").forEach((sel) => {
+      const prev = sel.value;
+      const hasPrev = !prev || levels.includes(prev);
+      sel.innerHTML = [
+        `<option value="">報考級別...</option>`,
+        ...levels.map((lv) => `<option value="${escapeHtml(lv)}" ${lv === prev ? "selected" : ""}>${escapeHtml(lv)}</option>`),
+        !hasPrev ? `<option value="${escapeHtml(prev)}" selected>${escapeHtml(prev)}</option>` : ""
+      ].join("");
+    });
   }
 
   function bindSettingsEvents() {
     $("settingsForm").addEventListener("submit", (e) => {
       e.preventDefault();
+      pushUndoSnapshot("儲存系統參數設定");
       db.settings.defaultOrigin = $("setDefaultOrigin").value.trim() || "鹿港";
       db.settings.monthlyLeaveTarget = parseInt($("setMonthlyLeaveTarget").value, 10) || 0;
       db.settings.defaultExamVenue = $("setDefaultExamVenue").value.trim() || "弘光科技大學";
@@ -3633,10 +4253,12 @@
       }
 
       if (editingRtId) {
+        pushUndoSnapshot(`更新路線 ${areaName}`);
         const idx = db.routes.findIndex((r) => r.id === editingRtId);
         if (idx !== -1) db.routes[idx] = routeObj;
         else db.routes.push(routeObj);
       } else {
+        pushUndoSnapshot(`新增路線 ${areaName}`);
         db.routes.push(routeObj);
       }
 
@@ -3646,36 +4268,147 @@
       showToast(editingRtId ? "✅ 已更新常用路線！" : "✅ 已新增常用路線！");
     });
 
+    $("btnCancelEditStudent").addEventListener("click", resetStudentDirForm);
+
     $("btnAddStudentDir").addEventListener("click", () => {
       const name = $("newStName").value.trim();
       if (!name) {
         showToast("請輸入學員姓名");
         return;
       }
-      const existing = db.students.find((s) => s.name === name);
-      if (existing) {
-        existing.classType = $("newStClass").value;
-        existing.defaultArea = $("newStArea").value.trim();
-        existing.details = $("newStDetails").value.trim();
+      const editingStId = $("editStudentId").value;
+      pushUndoSnapshot(editingStId ? `編輯學員 ${name}` : `更新學員 ${name}`);
+
+      if (editingStId) {
+        const target = db.students.find((s) => s.id === editingStId);
+        if (target) {
+          target.name = name;
+          target.classType = $("newStClass").value;
+          target.defaultArea = $("newStArea").value.trim();
+          target.details = $("newStDetails").value.trim();
+        } else {
+          db.students.push({
+            id: editingStId,
+            name,
+            classType: $("newStClass").value,
+            defaultArea: $("newStArea").value.trim(),
+            phone: "",
+            details: $("newStDetails").value.trim()
+          });
+        }
       } else {
-        db.students.push({
-          id: uid("st"),
-          name,
-          classType: $("newStClass").value,
-          defaultArea: $("newStArea").value.trim(),
-          phone: "",
-          details: $("newStDetails").value.trim()
-        });
+        const existing = db.students.find((s) => s.name === name);
+        if (existing) {
+          existing.classType = $("newStClass").value;
+          existing.defaultArea = $("newStArea").value.trim();
+          existing.details = $("newStDetails").value.trim();
+        } else {
+          db.students.push({
+            id: uid("st"),
+            name,
+            classType: $("newStClass").value,
+            defaultArea: $("newStArea").value.trim(),
+            phone: "",
+            details: $("newStDetails").value.trim()
+          });
+        }
       }
-      $("newStName").value = "";
-      $("newStDetails").value = "";
+      resetStudentDirForm();
       saveDatabase(db);
       renderAll();
-      showToast("✅ 已更新學員名冊！");
+      showToast(editingStId ? `✅ 已儲存「${name}」的學員資料修改！` : "✅ 已更新學員名冊！");
+    });
+
+    $("btnAddExamLevel").addEventListener("click", () => {
+      const val = $("newExamLevelInput").value.trim();
+      if (!val) {
+        showToast("請輸入要新增的報考級別名稱");
+        return;
+      }
+      const cur = [...getExamLevelsList()];
+      if (cur.includes(val)) {
+        showToast(`「${val}」已經在清單中囉`);
+        return;
+      }
+      pushUndoSnapshot(`新增報考級別 ${val}`);
+      cur.push(val);
+      db.settings.examLevels = cur;
+      $("newExamLevelInput").value = "";
+      saveDatabase(db);
+      refreshExamLevelDropdownsInForm();
+      renderSettingsTab();
+      showToast(`✅ 已新增報考級別「${val}」`);
+    });
+
+    $("btnResetExamLevels").addEventListener("click", () => {
+      pushUndoSnapshot("恢復預設報考級別");
+      db.settings.examLevels = [...DEFAULT_EXAM_LEVELS];
+      saveDatabase(db);
+      refreshExamLevelDropdownsInForm();
+      renderSettingsTab();
+      showToast("↺ 已恢復預設報考級別清單");
+    });
+
+    $("setExamClassDisplayMode").addEventListener("change", (e) => {
+      pushUndoSnapshot("切換表3陪考班別顯示方式");
+      db.settings.examClassDisplayMode = e.target.value;
+      saveDatabase(db);
+      updateExamT3Preview();
+      renderAll();
+      showToast("✅ 已套用表3陪考班別顯示格式！");
+    });
+
+    // 自訂分類符號 (點常用符號快選 + 儲存 + 恢復預設)
+    const iconInputMap = {
+      aerial: "catIconAerial",
+      teaching: "catIconTeaching",
+      exam: "catIconExam",
+      other: "catIconOther",
+      leave: "catIconLeave"
+    };
+    document.querySelectorAll("[data-icon-picks]").forEach((group) => {
+      const catKey = group.dataset.iconPicks;
+      group.querySelectorAll("[data-pick-icon]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const inp = $(iconInputMap[catKey]);
+          if (inp) inp.value = btn.dataset.pickIcon;
+          pushUndoSnapshot("更換分類符號");
+          if (!db.settings.categoryIcons) db.settings.categoryIcons = { ...DEFAULT_CATEGORY_ICONS };
+          db.settings.categoryIcons[catKey] = btn.dataset.pickIcon;
+          saveDatabase(db);
+          applyCategoryIcons();
+          renderStatsAndBadges();
+          renderRecordsList();
+          showToast(`🎭 已更新分類符號為 ${btn.dataset.pickIcon}`);
+        });
+      });
+    });
+
+    $("btnSaveCatIcons").addEventListener("click", () => {
+      pushUndoSnapshot("儲存自訂分類符號");
+      db.settings.categoryIcons = {
+        aerial: $("catIconAerial").value.trim() || DEFAULT_CATEGORY_ICONS.aerial,
+        teaching: $("catIconTeaching").value.trim() || DEFAULT_CATEGORY_ICONS.teaching,
+        exam: $("catIconExam").value.trim() || DEFAULT_CATEGORY_ICONS.exam,
+        other: $("catIconOther").value.trim() || DEFAULT_CATEGORY_ICONS.other,
+        leave: $("catIconLeave").value.trim() || DEFAULT_CATEGORY_ICONS.leave
+      };
+      saveDatabase(db);
+      renderAll();
+      showToast("✅ 已儲存並套用自訂分類符號！");
+    });
+
+    $("btnResetCatIcons").addEventListener("click", () => {
+      pushUndoSnapshot("恢復預設分類符號");
+      db.settings.categoryIcons = { ...DEFAULT_CATEGORY_ICONS };
+      saveDatabase(db);
+      renderAll();
+      showToast("↺ 已恢復預設五大分類符號！");
     });
 
     $("btnReloadDemoData").addEventListener("click", () => {
       if (!confirm("確定要重新載入 115年10月~11月 範例資料嗎？（目前資料將被範例覆蓋）")) return;
+      pushUndoSnapshot("重新載入範例資料");
       db = createSampleDatabase();
       saveDatabase(db);
       setGlobalMonth("2026-10", true);
@@ -3701,7 +4434,7 @@
 
   async function exportJsonBackup() {
     const json = JSON.stringify(db, null, 2);
-    const filename = `無人機派遣管制備份_${currentMonth}.json`;
+    const filename = `C.執勤員工作派遣管制備份_${currentMonth}.json`;
     const blob = new Blob([json], { type: "application/json;charset=utf-8" });
 
     const isIOS =
@@ -3735,6 +4468,7 @@
           alert("檔案格式不正確，請選擇本系統匯出的 .json 備份檔。");
           return;
         }
+        pushUndoSnapshot("匯入 JSON 備份檔");
         db = normalizeLoadedDb(parsed);
         saveDatabase(db);
         renderAll();
@@ -3868,39 +4602,14 @@
 
         if (!isTable3) {
           const ov = t2Ovs[cell.dateStr] || {};
-          let bg = "#ffffff";
-          let fg = "#111111";
-          const lines = [`<b>${cell.month}/${cell.day}</b>`];
-          const hasCustomText = ov.hasCustomText === true || (ov.customText !== undefined && ov.customText !== "");
-
-          if (hasCustomText || ov.customBg || ov.customFg) {
-            const isFullAerial = info.aerialList.length > 0 && info.examList.length === 0 && info.regions.length === 0;
-            const isFullExam = info.examList.length > 0 && info.regions.length === 0 && info.aerialList.length === 0;
-            const hasWork = info.examList.length > 0 || info.aerialList.length > 0 || info.regions.length > 0;
-            let fbBg = "#ffffff";
-            let fbFg = "#111111";
-            if (isFullAerial) { fbBg = info.aerialList[0].customBg || colors.calAerialBg; fbFg = info.aerialList[0].customFg || colors.calAerialText; }
-            else if (isFullExam) { fbBg = info.examList[0].customBg || colors.calExamBg; fbFg = info.examList[0].customFg || colors.calExamText; }
-            else if (hasWork) fbBg = colors.calWorkBg;
-            else if (meta.isLeave) fbBg = colors.calLeaveBg;
-
-            bg = ov.customBg || fbBg;
-            fg = ov.customFg || fbFg;
-            const bodyLines = hasCustomText ? String(ov.customText || "").split("\n").filter(Boolean) : getAutoTextLinesForT2(info);
-            bodyLines.forEach((l) => lines.push(escapeHtml(l)));
-          } else if (info.aerialList.length > 0 && info.examList.length === 0 && info.regions.length === 0) {
-            bg = info.aerialList[0].customBg || colors.calAerialBg;
-            fg = info.aerialList[0].customFg || colors.calAerialText;
-            lines.push(escapeHtml(info.aerialList[0].shortLocation || "航拍"));
-          } else if (info.examList.length > 0 && info.regions.length === 0) {
-            bg = info.examList[0].customBg || colors.calExamBg;
-            fg = info.examList[0].customFg || colors.calExamText;
-            lines.push("陪考");
-          } else {
-            const hasWork = info.examList.length > 0 || info.aerialList.length > 0 || info.regions.length > 0;
-            bg = hasWork ? colors.calWorkBg : meta.isLeave ? colors.calLeaveBg : "#ffffff";
-            getAutoTextLinesForT2(info).forEach((l) => lines.push(escapeHtml(l)));
-          }
+          const slot = getTable2DaySlots(dayTasks, meta, ov);
+          const lines = [
+            `<b>${cell.month}/${cell.day}</b>`,
+            slot.amText ? escapeHtml(slot.amText) : "&nbsp;",
+            slot.pmText ? escapeHtml(slot.pmText) : "&nbsp;"
+          ];
+          const bg = slot.amBannerBg || slot.baseBg || "#ffffff";
+          const fg = slot.dateFg || "#111111";
 
           rowsHtml += `<td style="border:1px solid #555; background:${bg}; color:${fg}; text-align:center; vertical-align:top; padding:6px; height:95px; width:115px; font-size:12pt;">${lines.join('<br style="mso-data-placement:same-cell;"/>')}</td>`;
         } else {
@@ -3917,8 +4626,7 @@
               lines.push(`${t.startTime}~${t.endTime} [${escapeHtml(t.teachingArea)}]`);
               (t.studentsList || []).forEach((s) => lines.push(`  ${escapeHtml(s.name)} ${escapeHtml(s.detail || "")}`));
             } else if (t.category === "exam") {
-              lines.push(`【陪考 ${t.startTime} ${escapeHtml(t.examVenue)}】`);
-              (t.examinees || []).forEach((s) => lines.push(`  (${EXAM_CLASS_SHORT[s.classType] || s.classType})${escapeHtml(s.name)} ${escapeHtml((s.examDetail || "").replace(/\n/g, " "))}`));
+              formatExamLinesForT3(t).forEach((ln) => lines.push(escapeHtml(ln)));
             } else if (t.category === "aerial") {
               lines.push(`【航拍 ${t.startTime}~${t.endTime}】${escapeHtml((t.projectName || "").replace(/\n/g, " / "))} (主:${escapeHtml(t.pilotMain)}/副:${escapeHtml(t.pilotSub)})`);
             } else {
@@ -3995,8 +4703,7 @@
         weeks: buildMondayFirstCalendarWeeks(currentMonth),
         dayMeta: db.dayMeta,
         monthTasks: getMonthTasks(currentMonth),
-        getTable2DayItems,
-        getAutoTextLinesForT2,
+        getTable2DaySlots,
         colors: db.settings.colors || DEFAULT_COLORS,
         cellOverrides: (db.tableOverrides && db.tableOverrides.t2Cells) || {}
       });
@@ -4014,8 +4721,7 @@
         weeks: buildMondayFirstCalendarWeeks(currentMonth),
         dayMeta: db.dayMeta,
         monthTasks: getMonthTasks(currentMonth),
-        examShortMap: EXAM_CLASS_SHORT,
-        defaultCoach: db.settings.defaultCoach || "C. Chen_",
+        formatExamLinesForT3,
         colors: db.settings.colors || DEFAULT_COLORS,
         cellOverrides: (db.tableOverrides && db.tableOverrides.t3Cells) || {}
       });

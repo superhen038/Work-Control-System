@@ -1,7 +1,7 @@
 {
-  "name": "無人機工作派遣與休假管制系統",
-  "short_name": "派遣管制",
-  "description": "無人機工作派遣、休假管制與交通補助自動彙整系統（表1、表2、表3）",
+  "name": "C.執勤員的工作派遣與休假管制系統",
+  "short_name": "C.執勤員管制",
+  "description": "C.執勤員的工作派遣、休假管制與交通補助自動彙整系統（表1、表2、表3）",
   "lang": "zh-Hant-TW",
   "start_url": "./index.html",
   "scope": "./",
