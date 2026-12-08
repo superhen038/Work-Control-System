@@ -13,10 +13,10 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="format-detection" content="telephone=no" />
 
-  <link rel="manifest" href="./manifest.json?v=1.4.2" />
+  <link rel="manifest" href="./manifest.json?v=1.4.4" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.4.2" />
+  <link rel="stylesheet" href="./styles.css?v=1.4.4" />
 </head>
 <body>
   <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
@@ -41,7 +41,7 @@
           <img src="./icon-192.png" alt="C.執勤員管制" />
         </div>
         <div>
-          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.4.2</span></h1>
+          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.4.4</span></h1>
           <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆</p>
           <div class="creator-tag-mobile" style="margin-top:1px;">© 由 宮驍衛 製作</div>
         </div>
@@ -250,9 +250,12 @@
               <div class="quick-chips" style="margin-bottom:12px;" id="teachAreaQuickChips"></div>
 
               <div class="form-group">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px; flex-wrap:wrap;">
                   <label style="margin:0;">學員姓名、班別與進度 *</label>
-                  <button type="button" class="btn btn-sm btn-secondary" id="btnAddTeachStudent">+ 同堂加人</button>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" class="btn btn-sm btn-secondary" id="btnQuickEditClassTypes" title="自訂班別下拉選單項目">⚙️ 改班別</button>
+                    <button type="button" class="btn btn-sm btn-secondary" id="btnAddTeachStudent">+ 同堂加人</button>
+                  </div>
                 </div>
                 <div class="student-quick-bar" id="teachingStudentQuickBar">
                   <div class="student-quick-head">
@@ -862,6 +865,25 @@
           </div>
         </div>
 
+        <!-- 3.4 自訂教學 / 陪考班別設定 -->
+        <div class="card" id="classTypesCard" style="grid-column: 1 / -1;">
+          <div class="card-header">
+            <h2 class="card-title">🎓 自訂教學 / 陪考班別選項</h2>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnResetClassTypes">↺ 恢復預設班別</button>
+          </div>
+          <p style="font-size:0.82rem; color:var(--text-muted); margin-top:0;">
+            可自由新增或移除「教學」、「陪考」與「學員名冊」下拉選單裡的<strong>班別</strong>名稱（例如：考照衝刺班、1V2班、複訓班...）。
+          </p>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label for="newClassTypeInput">新增自訂班別名稱</label>
+            <div style="display:flex; gap:8px;">
+              <input type="text" id="newClassTypeInput" class="form-control" placeholder="輸入想新增的班別名稱，如：1V2班、複訓班..." />
+              <button type="button" class="btn btn-primary" id="btnAddClassType">+ 新增班別</button>
+            </div>
+          </div>
+          <div class="quick-chips" id="classTypesTags"></div>
+        </div>
+
         <!-- 3.5 陪考報考級別與顯示客製化設定 -->
         <div class="card" style="grid-column: 1 / -1;">
           <div class="card-header">
@@ -890,19 +912,20 @@
           <div class="quick-chips" id="examLevelsTags"></div>
         </div>
 
-        <!-- 3.6 自訂五大分類符號 (1.航拍 ~ 5.休假) -->
+        <!-- 3.6 自訂五大分類符號 (支援 iPhone 內建全部 Emoji 鍵盤符號) -->
         <div class="card" id="catIconsCard" style="grid-column: 1 / -1;">
           <div class="card-header">
-            <h2 class="card-title">🎭 自訂分類符號（1.航拍 ～ 5.休假）</h2>
+            <h2 class="card-title">🎭 自訂分類符號（支援 iPhone 內建全部符號）</h2>
             <button type="button" class="btn btn-sm btn-secondary" id="btnResetCatIcons">↺ 恢復預設符號</button>
           </div>
-          <p style="font-size:0.82rem; color:var(--text-muted); margin-top:0;">
-            可直接用手機鍵盤輸入任意表情符號（Emoji）或文字，或點下方常用圖示一鍵替換，立即同步至登錄按鈕、統計卡與篩選列！
-          </p>
+          <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:9px 12px; font-size:0.82rem; color:#1e3a8a; margin-bottom:12px; line-height:1.5;">
+            📱 <strong>使用手機內建符號教學：</strong>直接點一下下方任一個<strong>大符號框</strong>（會自動全選舊符號）➔ 點 iPhone 鍵盤左下角的 <strong>😀 表情符號鍵</strong>，即可自由挑選手機內建的全部圖示、動物、天氣或文字符號！輸入後<strong>立即套用並自動儲存</strong>。
+          </div>
           <div class="cat-icons-editor-grid">
             <div class="cat-icon-edit-item">
               <label for="catIconAerial">1.航拍 符號</label>
-              <input type="text" id="catIconAerial" class="form-control cat-icon-input" maxlength="6" />
+              <input type="text" id="catIconAerial" data-cat-icon-input="aerial" class="form-control cat-icon-input" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="點此選符號" />
+              <div style="font-size:0.7rem; color:var(--text-muted); text-align:center;">👆 點上方框開啟手機 😀 鍵盤</div>
               <div class="quick-chips" data-icon-picks="aerial">
                 <button type="button" class="chip-btn" data-pick-icon="🚁">🚁</button>
                 <button type="button" class="chip-btn" data-pick-icon="🛸">🛸</button>
@@ -913,7 +936,8 @@
             </div>
             <div class="cat-icon-edit-item">
               <label for="catIconTeaching">2.教學 符號</label>
-              <input type="text" id="catIconTeaching" class="form-control cat-icon-input" maxlength="6" />
+              <input type="text" id="catIconTeaching" data-cat-icon-input="teaching" class="form-control cat-icon-input" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="點此選符號" />
+              <div style="font-size:0.7rem; color:var(--text-muted); text-align:center;">👆 點上方框開啟手機 😀 鍵盤</div>
               <div class="quick-chips" data-icon-picks="teaching">
                 <button type="button" class="chip-btn" data-pick-icon="🎓">🎓</button>
                 <button type="button" class="chip-btn" data-pick-icon="🛩️">🛩️</button>
@@ -924,7 +948,8 @@
             </div>
             <div class="cat-icon-edit-item">
               <label for="catIconExam">3.陪考 符號</label>
-              <input type="text" id="catIconExam" class="form-control cat-icon-input" maxlength="6" />
+              <input type="text" id="catIconExam" data-cat-icon-input="exam" class="form-control cat-icon-input" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="點此選符號" />
+              <div style="font-size:0.7rem; color:var(--text-muted); text-align:center;">👆 點上方框開啟手機 😀 鍵盤</div>
               <div class="quick-chips" data-icon-picks="exam">
                 <button type="button" class="chip-btn" data-pick-icon="🏅">🏅</button>
                 <button type="button" class="chip-btn" data-pick-icon="🏆">🏆</button>
@@ -935,7 +960,8 @@
             </div>
             <div class="cat-icon-edit-item">
               <label for="catIconOther">4.其他 符號</label>
-              <input type="text" id="catIconOther" class="form-control cat-icon-input" maxlength="6" />
+              <input type="text" id="catIconOther" data-cat-icon-input="other" class="form-control cat-icon-input" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="點此選符號" />
+              <div style="font-size:0.7rem; color:var(--text-muted); text-align:center;">👆 點上方框開啟手機 😀 鍵盤</div>
               <div class="quick-chips" data-icon-picks="other">
                 <button type="button" class="chip-btn" data-pick-icon="📋">📋</button>
                 <button type="button" class="chip-btn" data-pick-icon="🔧">🔧</button>
@@ -946,7 +972,8 @@
             </div>
             <div class="cat-icon-edit-item">
               <label for="catIconLeave">5.休假 符號</label>
-              <input type="text" id="catIconLeave" class="form-control cat-icon-input" maxlength="6" />
+              <input type="text" id="catIconLeave" data-cat-icon-input="leave" class="form-control cat-icon-input" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="點此選符號" />
+              <div style="font-size:0.7rem; color:var(--text-muted); text-align:center;">👆 點上方框開啟手機 😀 鍵盤</div>
               <div class="quick-chips" data-icon-picks="leave">
                 <button type="button" class="chip-btn" data-pick-icon="🌿">🌿</button>
                 <button type="button" class="chip-btn" data-pick-icon="🏖️">🏖️</button>
@@ -962,7 +989,7 @@
         <!-- 4. 系統版本與版權宣告資訊 -->
         <div class="card" style="grid-column: 1 / -1; text-align:center; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
           <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:4px;">
-            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.4.2</span>
+            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.4.4</span>
           </div>
           <div style="font-size:0.9rem; font-weight:700; color:#334155; margin-bottom:10px;">
             版權宣告：© 2026 由 <strong>宮驍衛</strong> 製作 ｜ All Rights Reserved. 版權所有
@@ -979,7 +1006,7 @@
   <footer class="app-footer">
     <div class="app-footer-inner">
       <div>
-        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.4.2</strong>
+        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.4.4</strong>
       </div>
       <div>
         © 2026 <span class="copyright-highlight">由 宮驍衛 製作</span> ｜ 版權所有 All Rights Reserved.
@@ -1377,8 +1404,8 @@
   <!-- 訊息提示 Toast -->
   <div class="toast-box" id="toastBox"></div>
 
-  <script src="./data.js?v=1.4.2"></script>
-  <script src="./canvas-export.js?v=1.4.2"></script>
-  <script src="./app.js?v=1.4.2"></script>
+  <script src="./data.js?v=1.4.4"></script>
+  <script src="./canvas-export.js?v=1.4.4"></script>
+  <script src="./app.js?v=1.4.4"></script>
 </body>
 </html>

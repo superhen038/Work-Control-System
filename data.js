@@ -93,6 +93,7 @@ const DEFAULT_SETTINGS = {
   table2Prefix: "無人機任務休假日",
   table3Prefix: "無人機任務&采羽取毛",
   monthlyLeaveTarget: 12,
+  classTypes: [...CLASS_TYPES],
   examLevels: [...DEFAULT_EXAM_LEVELS],
   examModes: [...DEFAULT_EXAM_MODES],
   examClassDisplayMode: "short", // 'short' (1v1/團課) | 'full' (1V1班/團體班)
@@ -722,6 +723,7 @@ function normalizeLoadedDb(parsed) {
   const mergedSettings = {
     ...DEFAULT_SETTINGS,
     ...s,
+    classTypes: Array.isArray(s.classTypes) && s.classTypes.length > 0 ? s.classTypes : [...CLASS_TYPES],
     examLevels: Array.isArray(s.examLevels) && s.examLevels.length > 0 ? s.examLevels : [...DEFAULT_EXAM_LEVELS],
     examModes: Array.isArray(s.examModes) && s.examModes.length > 0 ? s.examModes : [...DEFAULT_EXAM_MODES],
     examClassDisplayMode: s.examClassDisplayMode || "short",

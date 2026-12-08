@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.4.2";
+  const APP_VERSION = "1.4.4";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -271,7 +271,30 @@
     }
   }
 
-  // ================= 陪考級別與飛航模式格式化工具 =================
+  // ================= 自訂班別與陪考級別工具 =================
+  function getClassTypesList() {
+    return db.settings && Array.isArray(db.settings.classTypes) && db.settings.classTypes.length > 0
+      ? db.settings.classTypes
+      : CLASS_TYPES;
+  }
+
+  function buildClassTypeOptionsHtml(selectedVal) {
+    const list = getClassTypesList();
+    const sel = selectedVal || list[0] || "1V1班";
+    const hasSel = list.includes(sel);
+    return [
+      ...list.map((c) => `<option value="${escapeHtml(c)}" ${c === sel ? "selected" : ""}>${escapeHtml(c)}</option>`),
+      !hasSel ? `<option value="${escapeHtml(sel)}" selected>${escapeHtml(sel)}</option>` : ""
+    ].join("");
+  }
+
+  function refreshClassTypeDropdowns() {
+    document.querySelectorAll(".st-class-select, .ex-class-select, #newStClass").forEach((sel) => {
+      const prev = sel.value;
+      sel.innerHTML = buildClassTypeOptionsHtml(prev);
+    });
+  }
+
   function getExamLevelsList() {
     const lv = db.settings && Array.isArray(db.settings.examLevels) && db.settings.examLevels.length > 0
       ? db.settings.examLevels
@@ -1198,13 +1221,12 @@
     $("dateWeekdayHint").textContent = `${y - 1911}/${m}/${d} (週${WEEKDAY_NAMES[dt.getDay()]})${leaveTag}`;
   }
 
-  function addTeachingStudentRow(data = { name: "", classType: "1V1班", detail: "" }) {
+  function addTeachingStudentRow(data = { name: "", classType: "", detail: "" }) {
     const container = $("teachingStudentsContainer");
     const row = document.createElement("div");
     row.className = "sub-row-item teach-student-row";
-    const optionsHtml = CLASS_TYPES.map(
-      (c) => `<option value="${c}" ${c === data.classType ? "selected" : ""}>${c}</option>`
-    ).join("");
+    const defaultCls = data.classType || (getClassTypesList().includes("1V1班") ? "1V1班" : getClassTypesList()[0]);
+    const optionsHtml = buildClassTypeOptionsHtml(defaultCls);
 
     row.innerHTML = `
       <div class="sub-row-grid">
@@ -1239,13 +1261,12 @@
     container.appendChild(row);
   }
 
-  function addExamineeRow(data = { name: "", classType: "1V1班", examLevel: "", examMode: "定位模式", examExtra: "", examDetail: "" }) {
+  function addExamineeRow(data = { name: "", classType: "", examLevel: "", examMode: "定位模式", examExtra: "", examDetail: "" }) {
     const container = $("examStudentsContainer");
     const row = document.createElement("div");
     row.className = "sub-row-item exam-student-row";
-    const optionsHtml = CLASS_TYPES.map(
-      (c) => `<option value="${c}" ${c === data.classType ? "selected" : ""}>${c}</option>`
-    ).join("");
+    const defaultCls = data.classType || (getClassTypesList().includes("1V1班") ? "1V1班" : getClassTypesList()[0]);
+    const optionsHtml = buildClassTypeOptionsHtml(defaultCls);
 
     // 若為舊資料僅有 examDetail，嘗試保留顯示於補充/自訂欄位
     let initLevel = (data.examLevel || "").trim();
@@ -1416,6 +1437,13 @@
 
     $("teachingAreaInput").addEventListener("change", (e) => applyTeachingAreaPreset(e.target.value));
 
+    $("btnQuickEditClassTypes").addEventListener("click", () => {
+      switchTab("settings");
+      setTimeout(() => {
+        const card = $("classTypesCard");
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
+    });
     $("btnAddTeachStudent").addEventListener("click", () => addTeachingStudentRow());
     $("btnAddExaminee").addEventListener("click", () => addExamineeRow());
     $("btnAddCustomField").addEventListener("click", () => addOtherCustomFieldRow());
@@ -3935,7 +3963,7 @@
     $("btnAddStudentDir").textContent = "+ 新增 / 更新學員";
     $("btnCancelEditStudent").style.display = "none";
     $("newStName").value = "";
-    $("newStClass").value = "團體班";
+    $("newStClass").innerHTML = buildClassTypeOptionsHtml(getClassTypesList()[0] || "團體班");
     $("newStArea").value = "中彰";
     $("newStDetails").value = "";
   }
@@ -3948,7 +3976,7 @@
     $("btnAddStudentDir").textContent = "💾 儲存學員修改";
     $("btnCancelEditStudent").style.display = "inline-flex";
     $("newStName").value = st.name || "";
-    $("newStClass").value = CLASS_TYPES.includes(st.classType) ? st.classType : "1V1班";
+    $("newStClass").innerHTML = buildClassTypeOptionsHtml(st.classType || getClassTypesList()[0]);
     $("newStArea").value = st.defaultArea || "";
     $("newStDetails").value = st.details || "";
     $("studentDirCard").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -4061,6 +4089,40 @@
         renderAll();
       })
     );
+
+    // 渲染客製化教學 / 陪考班別標籤
+    const classWrap = $("classTypesTags");
+    if (classWrap) {
+      const classes = getClassTypesList();
+      classWrap.innerHTML = classes
+        .map(
+          (cl, idx) => `
+          <span class="chip-btn" style="cursor:default; display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
+            <span>${escapeHtml(cl)}</span>
+            <button type="button" data-del-cltype="${idx}" style="border:none; background:none; color:#dc2626; font-weight:800; cursor:pointer; padding:0 2px;" title="移除此班別">✕</button>
+          </span>
+        `
+        )
+        .join("");
+      classWrap.querySelectorAll("[data-del-cltype]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.delCltype);
+          const cur = [...getClassTypesList()];
+          if (cur.length <= 1) {
+            showToast("至少需保留一個班別選項");
+            return;
+          }
+          pushUndoSnapshot(`移除班別 ${cur[i]}`);
+          cur.splice(i, 1);
+          db.settings.classTypes = cur;
+          saveDatabase(db);
+          refreshClassTypeDropdowns();
+          renderSettingsTab();
+          showToast("🗑️ 已移除班別選項");
+        });
+      });
+    }
+    refreshClassTypeDropdowns();
 
     // 渲染客製化陪考報考級別標籤
     const levelsWrap = $("examLevelsTags");
@@ -4319,6 +4381,36 @@
       showToast(editingStId ? `✅ 已儲存「${name}」的學員資料修改！` : "✅ 已更新學員名冊！");
     });
 
+    $("btnAddClassType").addEventListener("click", () => {
+      const val = $("newClassTypeInput").value.trim();
+      if (!val) {
+        showToast("請輸入要新增的班別名稱");
+        return;
+      }
+      const cur = [...getClassTypesList()];
+      if (cur.includes(val)) {
+        showToast(`「${val}」已經在班別清單中囉`);
+        return;
+      }
+      pushUndoSnapshot(`新增班別 ${val}`);
+      cur.push(val);
+      db.settings.classTypes = cur;
+      $("newClassTypeInput").value = "";
+      saveDatabase(db);
+      refreshClassTypeDropdowns();
+      renderSettingsTab();
+      showToast(`✅ 已新增班別「${val}」`);
+    });
+
+    $("btnResetClassTypes").addEventListener("click", () => {
+      pushUndoSnapshot("恢復預設班別");
+      db.settings.classTypes = [...CLASS_TYPES];
+      saveDatabase(db);
+      refreshClassTypeDropdowns();
+      renderSettingsTab();
+      showToast("↺ 已恢復預設班別清單");
+    });
+
     $("btnAddExamLevel").addEventListener("click", () => {
       const val = $("newExamLevelInput").value.trim();
       if (!val) {
@@ -4358,7 +4450,7 @@
       showToast("✅ 已套用表3陪考班別顯示格式！");
     });
 
-    // 自訂分類符號 (點常用符號快選 + 儲存 + 恢復預設)
+    // 自訂分類符號：點輸入框自動全選舊符號，方便直接用 iPhone 內建 😀 表情符號鍵盤替換並即時生效！
     const iconInputMap = {
       aerial: "catIconAerial",
       teaching: "catIconTeaching",
@@ -4366,6 +4458,26 @@
       other: "catIconOther",
       leave: "catIconLeave"
     };
+    document.querySelectorAll("[data-cat-icon-input]").forEach((inp) => {
+      const catKey = inp.dataset.catIconInput;
+      // iPhone 點一下自動全選舊符號，直接按鍵盤新符號即可覆蓋，免手動刪字
+      inp.addEventListener("focus", () => {
+        setTimeout(() => {
+          try { inp.select(); } catch (err) {}
+        }, 20);
+      });
+      // 手機鍵盤選完任意內建 Emoji 立即套用並自動存檔
+      inp.addEventListener("input", () => {
+        const val = inp.value.trim();
+        if (!val) return;
+        if (!db.settings.categoryIcons) db.settings.categoryIcons = { ...DEFAULT_CATEGORY_ICONS };
+        db.settings.categoryIcons[catKey] = val;
+        saveDatabase(db);
+        applyCategoryIcons();
+        renderStatsAndBadges();
+        renderRecordsList();
+      });
+    });
     document.querySelectorAll("[data-icon-picks]").forEach((group) => {
       const catKey = group.dataset.iconPicks;
       group.querySelectorAll("[data-pick-icon]").forEach((btn) => {
