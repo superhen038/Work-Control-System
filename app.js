@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.6.0";
+  const APP_VERSION = "1.6.1";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -1076,6 +1076,9 @@
 
     if (!$("editTaskId").value) {
       clearTrafficInputsCleanly();
+      // 切換類別時清除上一筆可能勾選的自訂色塊底色，避免陪考誤套用到航拍藍！
+      $("chkUseCustomTaskColor").checked = false;
+      $("customTaskColorWrap").style.display = "none";
       if (cat === "exam") {
         $("inputStartTime").value = "09:30";
         $("inputEndTime").value = "";
@@ -1529,7 +1532,63 @@
         classSelect.innerHTML = buildClassTypeOptionsHtml(found.classType, true);
         classSelect.value = found.classType;
       }
+
+      // 連動學員名冊裡的「報考資訊」(examInfoNote / examLevel / examMode / examExtra)
+      let matchedLevel = (found.examLevel || "").trim();
+      let matchedMode = (found.examMode || "").trim();
+      let matchedExtra = (found.examExtra || "").trim();
+      const rawNote = (found.examInfoNote || "").trim();
+
+      if (rawNote) {
+        let rest = rawNote.replace(/\n/g, " ").trim();
+        if (!matchedLevel) {
+          const sortedLevels = [...getExamLevelsList()].sort((a, b) => b.length - a.length);
+          for (const lv of sortedLevels) {
+            if (lv && rest.includes(lv)) {
+              matchedLevel = lv;
+              rest = rest.replace(lv, "").trim();
+              break;
+            }
+          }
+        }
+        if (!matchedMode) {
+          if (rest.includes("定位+姿態")) {
+            matchedMode = "定位+姿態";
+            rest = rest.replace(/\(?\s*定位\+姿態\s*\)?/g, "").trim();
+          } else if (rest.includes("姿態模式") || rest.includes("姿態")) {
+            matchedMode = "姿態模式";
+            rest = rest.replace(/\(?\s*姿態模式\s*\)?/g, "").replace(/\(?\s*姿態\s*\)?/g, "").trim();
+          } else if (rest.includes("定位模式") || rest.includes("定位") || rest.includes("GPS")) {
+            matchedMode = "定位模式";
+            rest = rest.replace(/\(?\s*定位模式\s*\)?/g, "").replace(/\(?\s*定位\s*\)?/g, "").replace(/\(?\s*GPS\s*\)?/g, "").trim();
+          }
+        }
+        if (!matchedExtra && rest) {
+          matchedExtra = rest;
+        }
+      }
+
+      if (matchedLevel) {
+        const curLevels = getExamLevelsList();
+        if (!curLevels.includes(matchedLevel)) {
+          const opt = document.createElement("option");
+          opt.value = matchedLevel;
+          opt.textContent = matchedLevel;
+          levelSelect.appendChild(opt);
+        }
+        levelSelect.value = matchedLevel;
+      }
+      if (matchedMode && ["定位模式", "姿態模式", "定位+姿態", "不指定"].includes(matchedMode)) {
+        modeSelect.value = matchedMode;
+      }
+      if (matchedExtra) {
+        extraInput.value = matchedExtra;
+      }
+
       updateExamT3Preview();
+      if (rawNote || matchedLevel || matchedExtra) {
+        showToast(`⚡ 已連動帶入「${found.name}」的報考資訊！`);
+      }
     };
 
     attachStudentAutocomplete(nameInput, acMenu, applyFoundExaminee);
@@ -1906,7 +1965,8 @@
       trafficNote: $("trafficNote").value.trim(),
       customBg: $("chkUseCustomTaskColor").checked ? $("inputCustomTaskBg").value : "",
       customFg: $("chkUseCustomTaskColor").checked ? $("inputCustomTaskFg").value : "",
-      customT3Text: prevExisting && prevExisting.customT3Text ? prevExisting.customT3Text : ""
+      // 從完整表單儲存時清空舊的 customT3Text，確保表3 100% 依最新表單類別與內容顯示
+      customT3Text: ""
     };
 
     if (currentCategory === "aerial") {
@@ -1979,17 +2039,29 @@
       baseRecord.coachName = $("examCoach").value.trim();
       baseRecord.examinees = examinees;
 
-      // 自動將陪考學員同步記憶至學員名冊，下次可直接預帶
+      // 自動將陪考學員與報考資訊雙向同步至學員名冊
       examinees.forEach((ex) => {
         const existing = db.students.find((x) => x.name === ex.name);
-        if (!existing) {
+        if (existing) {
+          existing.classType = ex.classType || existing.classType;
+          if (ex.examLevel) existing.examLevel = ex.examLevel;
+          if (ex.examMode) existing.examMode = ex.examMode;
+          if (ex.examExtra) existing.examExtra = ex.examExtra;
+          if (ex.examDetail && !existing.examInfoNote) {
+            existing.examInfoNote = ex.examDetail;
+          }
+        } else {
           db.students.push({
             id: uid("st"),
             name: ex.name,
             classType: ex.classType || "1V1班",
             defaultArea: baseRecord.examVenue || "",
             phone: "",
-            details: ex.examDetail || ""
+            examLevel: ex.examLevel || "",
+            examMode: ex.examMode || "",
+            examExtra: ex.examExtra || "",
+            examInfoNote: ex.examDetail || "",
+            details: ""
           });
         }
       });
@@ -2957,7 +3029,11 @@
         name,
         classType: s.classType || "1V1班",
         defaultArea: s.defaultArea || "",
-        details: s.details || ""
+        details: s.details || "",
+        examInfoNote: s.examInfoNote || "",
+        examLevel: s.examLevel || "",
+        examMode: s.examMode || "",
+        examExtra: s.examExtra || ""
       });
     });
     // 從最新任務往回掃描，補上未在名冊中但曾經輸入過的學員
@@ -2978,13 +3054,26 @@
       } else if (t.category === "exam" && Array.isArray(t.examinees)) {
         t.examinees.forEach((ex) => {
           const name = (ex.name || "").trim();
-          if (name && !map.has(name)) {
+          if (!name) return;
+          if (!map.has(name)) {
             map.set(name, {
               name,
               classType: ex.classType || "1V1班",
               defaultArea: t.examVenue || "",
-              details: formatExamineeDetailText(ex)
+              details: "",
+              examInfoNote: formatExamineeDetailText(ex),
+              examLevel: ex.examLevel || "",
+              examMode: ex.examMode || "",
+              examExtra: ex.examExtra || ""
             });
+          } else {
+            const cur = map.get(name);
+            if (!cur.examInfoNote && !cur.examLevel) {
+              cur.examInfoNote = formatExamineeDetailText(ex);
+              cur.examLevel = ex.examLevel || "";
+              cur.examMode = ex.examMode || "";
+              cur.examExtra = ex.examExtra || "";
+            }
           }
         });
       }
