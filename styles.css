@@ -1274,38 +1274,41 @@ textarea.form-control {
   font-weight: 600;
 }
 
-/* 表1 上下對齊專用網格：確保每一列的起迄點與下方 (km) 垂直精準對齊 */
+/* 表1 上下對齊專用網格：精簡寬度 + 固定短橫線 (24px)，確保起迄點與下方 (km) 整齊對齊 */
+.t1-trip-block {
+  max-width: 395px;
+}
+
 .t1-route-line-aligned {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 24px 1fr 24px auto;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   width: 100%;
   font-weight: 600;
 }
 
 .t1-pt-origin {
   white-space: nowrap;
-  flex-shrink: 0;
 }
 
 .t1-pt-mid {
   white-space: nowrap;
   text-align: center;
-  flex-shrink: 1;
   overflow: hidden;
   text-overflow: ellipsis;
+  padding: 0 2px;
 }
 
 .t1-dash-bar {
-  flex: 1;
-  min-width: 10px;
-  height: 1.6px;
+  width: 24px;
+  height: 1.5px;
   background-color: #1e293b;
 }
 
 .t1-sub-line {
   display: grid;
-  grid-template-columns: 76px 1fr 76px;
+  grid-template-columns: 72px 1fr 72px;
   align-items: center;
   width: 100%;
   font-weight: 600;
@@ -1313,6 +1316,7 @@ textarea.form-control {
   margin-top: 1px;
 }
 
+.t1-sub-km-l,
 .t1-sub-km-left {
   text-align: center;
   white-space: nowrap;
@@ -1323,6 +1327,7 @@ textarea.form-control {
   padding: 0 6px;
 }
 
+.t1-sub-km-r,
 .t1-sub-km-right {
   text-align: center;
   white-space: nowrap;
@@ -2059,5 +2064,176 @@ textarea.form-control {
     padding: 0 !important;
     transform: none !important;
     width: 100% !important;
+  }
+}
+
+/* ==========================================================================
+   v1.5.0 教學色塊視覺選色列、學員即時輸入篩選下拉、陪考班別自訂對照表
+   ========================================================================== */
+.teach-color-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.teach-color-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 2px solid #cbd5e1;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+  min-height: 36px;
+}
+
+.teach-color-swatch-btn .tc-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(15, 23, 42, 0.25);
+  flex-shrink: 0;
+}
+
+.teach-color-swatch-btn.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(15, 98, 254, 0.2);
+  transform: translateY(-1px);
+}
+
+.teach-custom-color-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 2px dashed #94a3b8;
+  background: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #334155;
+  cursor: pointer;
+  min-height: 36px;
+}
+
+.teach-custom-color-label.active {
+  border-style: solid;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(15, 98, 254, 0.2);
+}
+
+.teach-custom-color-label input[type="color"] {
+  width: 24px;
+  height: 24px;
+  border: none;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* 學員姓名即時輸入篩選下拉選單 */
+.st-autocomplete-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.st-autocomplete-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  min-width: 210px;
+  max-height: 220px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1.5px solid #93c5fd;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16);
+  z-index: 60;
+  display: none;
+  padding: 4px;
+}
+
+.st-autocomplete-menu.open {
+  display: block;
+}
+
+.st-ac-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: #0f172a;
+}
+
+.st-ac-item:hover,
+.st-ac-item:active {
+  background: #eff6ff;
+}
+
+.st-ac-name {
+  font-weight: 800;
+}
+
+.st-ac-meta {
+  font-size: 0.76rem;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.st-ac-empty {
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  color: #64748b;
+  text-align: center;
+}
+
+/* 設定頁：表3陪考班別客製化對照表 */
+.exam-class-map-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+}
+
+.exam-class-map-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.exam-class-map-row span {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #334155;
+  min-width: 92px;
+}
+
+.exam-class-map-row input {
+  flex: 1;
+  min-height: 36px;
+  padding: 5px 9px;
+  font-size: 0.88rem;
+}
+
+@media (max-width: 640px) {
+  .exam-class-map-grid {
+    grid-template-columns: 1fr;
   }
 }

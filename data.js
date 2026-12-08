@@ -1,5 +1,5 @@
 /* ==========================================================================
-   無人機工作派遣與休假管制系統 - 資料結構、客製化陪考級別與範例資料 (data.js v1.4.1)
+   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v1.5.0)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -96,7 +96,8 @@ const DEFAULT_SETTINGS = {
   classTypes: [...CLASS_TYPES],
   examLevels: [...DEFAULT_EXAM_LEVELS],
   examModes: [...DEFAULT_EXAM_MODES],
-  examClassDisplayMode: "short", // 'short' (1v1/團課) | 'full' (1V1班/團體班)
+  examClassDisplayMode: "short", // 'short' (自訂縮寫) | 'full' (完整班別) | 'none' (不顯示)
+  examClassShortMap: { ...EXAM_CLASS_SHORT },
   categoryIcons: { ...DEFAULT_CATEGORY_ICONS },
   colors: { ...DEFAULT_COLORS },
   headers: JSON.parse(JSON.stringify(DEFAULT_HEADERS))
@@ -727,6 +728,7 @@ function normalizeLoadedDb(parsed) {
     examLevels: Array.isArray(s.examLevels) && s.examLevels.length > 0 ? s.examLevels : [...DEFAULT_EXAM_LEVELS],
     examModes: Array.isArray(s.examModes) && s.examModes.length > 0 ? s.examModes : [...DEFAULT_EXAM_MODES],
     examClassDisplayMode: s.examClassDisplayMode || "short",
+    examClassShortMap: { ...EXAM_CLASS_SHORT, ...(s.examClassShortMap || {}) },
     categoryIcons: { ...DEFAULT_CATEGORY_ICONS, ...(s.categoryIcons || {}) },
     colors: { ...DEFAULT_COLORS, ...(s.colors || {}) },
     headers: {

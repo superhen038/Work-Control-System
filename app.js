@@ -1,12 +1,12 @@
 /* ==========================================================================
-   無人機工作派遣與休假管制系統 - 核心互動、回復、自訂顏色與表內直接編輯引擎 (v1.4.1)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.5.0)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.4.4";
+  const APP_VERSION = "1.5.1";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -278,21 +278,28 @@
       : CLASS_TYPES;
   }
 
-  function buildClassTypeOptionsHtml(selectedVal) {
+  function buildClassTypeOptionsHtml(selectedVal, allowLegacy = false) {
     const list = getClassTypesList();
-    const sel = selectedVal || list[0] || "1V1班";
+    const sel = selectedVal && (allowLegacy || list.includes(selectedVal)) ? selectedVal : (list[0] || "1V1班");
     const hasSel = list.includes(sel);
     return [
       ...list.map((c) => `<option value="${escapeHtml(c)}" ${c === sel ? "selected" : ""}>${escapeHtml(c)}</option>`),
-      !hasSel ? `<option value="${escapeHtml(sel)}" selected>${escapeHtml(sel)}</option>` : ""
+      allowLegacy && !hasSel ? `<option value="${escapeHtml(sel)}" selected>${escapeHtml(sel)}</option>` : ""
     ].join("");
   }
 
-  function refreshClassTypeDropdowns() {
-    document.querySelectorAll(".st-class-select, .ex-class-select, #newStClass").forEach((sel) => {
+  function refreshClassTypeDropdowns(allowLegacy = false) {
+    const isEditingTask = Boolean($("editTaskId") && $("editTaskId").value);
+    const isEditingSt = Boolean($("editStudentId") && $("editStudentId").value);
+    document.querySelectorAll(".st-class-select, .ex-class-select").forEach((sel) => {
       const prev = sel.value;
-      sel.innerHTML = buildClassTypeOptionsHtml(prev);
+      sel.innerHTML = buildClassTypeOptionsHtml(prev, allowLegacy || isEditingTask);
     });
+    const newStCls = $("newStClass");
+    if (newStCls) {
+      const prev = newStCls.value;
+      newStCls.innerHTML = buildClassTypeOptionsHtml(prev, allowLegacy || isEditingSt);
+    }
   }
 
   function getExamLevelsList() {
@@ -318,11 +325,14 @@
   }
 
   function formatExamClassLabel(classType) {
-    const mode = (db.settings && db.settings.examClassDisplayMode) || "full";
-    if (mode === "short") {
-      return EXAM_CLASS_SHORT[classType] || classType || "";
+    const mode = (db.settings && db.settings.examClassDisplayMode) || "short";
+    if (mode === "none") return "";
+    if (mode === "full") return classType || "";
+    const map = (db.settings && db.settings.examClassShortMap) || {};
+    if (Object.prototype.hasOwnProperty.call(map, classType)) {
+      return String(map[classType] || "").trim();
     }
-    return classType || "";
+    return EXAM_CLASS_SHORT[classType] || classType || "";
   }
 
   function formatExamLinesForT3(t) {
@@ -366,6 +376,55 @@
     root.setProperty("--cal-pink-bg", c.t3TeachPinkBg);
     root.setProperty("--cal-green-bg", c.t3TeachGreenBg || "#d1fae5");
     root.setProperty("--cal-purple-bg", c.t3TeachPurpleBg || "#e9d5ff");
+    syncTeachingColorPickerUi();
+  }
+
+  // 同步教學「表3色塊底色」視覺色塊按鈕的即時顏色與選中狀態
+  function syncTeachingColorPickerUi(forceColorKey, forceCustomHex) {
+    const bar = $("teachingColorPickerBar");
+    if (!bar) return;
+    const c = { ...DEFAULT_COLORS, ...((db.settings && db.settings.colors) || {}) };
+    const colorMap = {
+      blue: c.t3TeachBlueBg || "#d9edf7",
+      yellow: c.t3TeachYellowBg || "#ffe699",
+      pink: c.t3TeachPinkBg || "#f4cccc",
+      green: c.t3TeachGreenBg || "#d1fae5",
+      purple: c.t3TeachPurpleBg || "#e9d5ff"
+    };
+
+    if (forceColorKey !== undefined) {
+      $("teachingCardColor").value = forceColorKey || "blue";
+    }
+    const useCustom = forceCustomHex !== undefined
+      ? Boolean(forceCustomHex)
+      : ($("chkUseCustomTaskColor") && $("chkUseCustomTaskColor").checked);
+    const activeKey = $("teachingCardColor") ? $("teachingCardColor").value : "blue";
+
+    bar.querySelectorAll("[data-tcard-color]").forEach((btn) => {
+      const k = btn.dataset.tcardColor;
+      const hex = colorMap[k] || "#d9edf7";
+      btn.style.backgroundColor = hex;
+      btn.style.color = getContrastTextColor(hex);
+      const dot = btn.querySelector(".tc-dot");
+      if (dot) dot.style.backgroundColor = hex;
+      btn.classList.toggle("active", !useCustom && k === activeKey);
+    });
+
+    const customLbl = $("teachCustomColorLabel");
+    const customInp = $("teachingCustomColorPicker");
+    if (customLbl && customInp) {
+      if (forceCustomHex) {
+        customInp.value = forceCustomHex;
+      }
+      customLbl.classList.toggle("active", useCustom);
+      if (useCustom) {
+        customLbl.style.backgroundColor = customInp.value;
+        customLbl.style.color = getContrastTextColor(customInp.value);
+      } else {
+        customLbl.style.backgroundColor = "#ffffff";
+        customLbl.style.color = "#334155";
+      }
+    }
   }
 
   // ================= 套用自訂五大分類符號 =================
@@ -907,13 +966,14 @@
     $("teachingTable2Region").value = "";
     $("teachingCardColor").value = "blue";
     $("teachingStudentsContainer").innerHTML = "";
-    addTeachingStudentRow({ name: "", classType: "1V1班", detail: "" });
+    const defCls = getClassTypesList().includes("1V1班") ? "1V1班" : (getClassTypesList()[0] || "1V1班");
+    addTeachingStudentRow({ name: "", classType: defCls, detail: "" });
     $("teachingExtraNote").value = "";
 
     $("examVenue").value = db.settings.defaultExamVenue || "弘光科技大學";
     $("examCoach").value = db.settings.defaultCoach || "C. Chen_";
     $("examStudentsContainer").innerHTML = "";
-    addExamineeRow({ name: "", classType: "1V1班", examLevel: "", examMode: "定位模式", examExtra: "" });
+    addExamineeRow({ name: "", classType: defCls, examLevel: "", examMode: "定位模式", examExtra: "" });
     updateExamT3Preview();
 
     $("otherTitle").value = "";
@@ -924,6 +984,7 @@
 
     $("chkUseCustomTaskColor").checked = false;
     $("customTaskColorWrap").style.display = "none";
+    syncTeachingColorPickerUi("blue", "");
 
     clearTrafficInputsCleanly();
 
@@ -1028,6 +1089,9 @@
             $("teachingTable2Region").value = rt.table2Label || rt.areaName;
             if (["blue", "yellow", "pink", "green", "purple"].includes(rt.table3CardColor)) {
               $("teachingCardColor").value = rt.table3CardColor;
+              $("chkUseCustomTaskColor").checked = false;
+              $("customTaskColorWrap").style.display = "none";
+              syncTeachingColorPickerUi(rt.table3CardColor, "");
             }
             applyRouteToForm(rt);
           }
@@ -1152,6 +1216,9 @@
       $("teachingTable2Region").value = matched.table2Label || val;
       if (["blue", "yellow", "pink", "green", "purple"].includes(matched.table3CardColor)) {
         $("teachingCardColor").value = matched.table3CardColor;
+        $("chkUseCustomTaskColor").checked = false;
+        $("customTaskColorWrap").style.display = "none";
+        syncTeachingColorPickerUi(matched.table3CardColor, "");
       }
       if (!$("editTaskId").value) {
         applyRouteToForm(matched);
@@ -1221,16 +1288,89 @@
     $("dateWeekdayHint").textContent = `${y - 1911}/${m}/${d} (週${WEEKDAY_NAMES[dt.getDay()]})${leaveTag}`;
   }
 
-  function addTeachingStudentRow(data = { name: "", classType: "", detail: "" }) {
+  // 學員姓名即時輸入篩選自動完成 (輸入第一個字即篩選出歷史學員，適用大量學員)
+  function attachStudentAutocomplete(inputEl, menuEl, onSelectStudent) {
+    let blurTimer = null;
+
+    const renderSuggestions = () => {
+      const q = (inputEl.value || "").trim().toLowerCase();
+      const known = getKnownStudentsList();
+      if (known.length === 0) {
+        menuEl.classList.remove("open");
+        return;
+      }
+
+      const matches = q
+        ? known.filter(
+            (s) =>
+              s.name.toLowerCase().includes(q) ||
+              (s.classType || "").toLowerCase().includes(q) ||
+              (s.defaultArea || "").toLowerCase().includes(q)
+          )
+        : known.slice(0, 8);
+
+      if (matches.length === 0) {
+        menuEl.innerHTML = `<div class="st-ac-empty">無符合「${escapeHtml(inputEl.value.trim())}」的歷史學員（將建立新學員）</div>`;
+        menuEl.classList.add("open");
+        return;
+      }
+
+      menuEl.innerHTML = matches
+        .slice(0, 12)
+        .map(
+          (s) => `
+          <button type="button" class="st-ac-item" data-ac-name="${escapeHtml(s.name)}">
+            <span class="st-ac-name">${escapeHtml(s.name)}</span>
+            <span class="st-ac-meta">${escapeHtml(s.classType)}${s.defaultArea ? " ・ " + escapeHtml(s.defaultArea) : ""}</span>
+          </button>
+        `
+        )
+        .join("");
+
+      menuEl.querySelectorAll(".st-ac-item").forEach((btn) => {
+        const pick = (ev) => {
+          ev.preventDefault();
+          clearTimeout(blurTimer);
+          const found = known.find((x) => x.name === btn.dataset.acName);
+          if (found) {
+            onSelectStudent(found);
+          }
+          menuEl.classList.remove("open");
+        };
+        btn.addEventListener("mousedown", pick);
+        btn.addEventListener("touchstart", pick, { passive: false });
+      });
+
+      menuEl.classList.add("open");
+    };
+
+    inputEl.addEventListener("input", renderSuggestions);
+    inputEl.addEventListener("focus", () => {
+      clearTimeout(blurTimer);
+      if ((inputEl.value || "").trim().length > 0 || getKnownStudentsList().length > 0) {
+        renderSuggestions();
+      }
+    });
+    inputEl.addEventListener("blur", () => {
+      blurTimer = setTimeout(() => {
+        menuEl.classList.remove("open");
+      }, 180);
+    });
+  }
+
+  function addTeachingStudentRow(data = { name: "", classType: "", detail: "" }, allowLegacy = false) {
     const container = $("teachingStudentsContainer");
     const row = document.createElement("div");
     row.className = "sub-row-item teach-student-row";
     const defaultCls = data.classType || (getClassTypesList().includes("1V1班") ? "1V1班" : getClassTypesList()[0]);
-    const optionsHtml = buildClassTypeOptionsHtml(defaultCls);
+    const optionsHtml = buildClassTypeOptionsHtml(defaultCls, allowLegacy);
 
     row.innerHTML = `
       <div class="sub-row-grid">
-        <input type="text" class="form-control st-name-input" list="studentDatalist" placeholder="學員姓名 *" value="${escapeHtml(data.name)}" />
+        <div class="st-autocomplete-wrap">
+          <input type="text" class="form-control st-name-input" autocomplete="off" placeholder="輸入姓名第一個字篩選 *" value="${escapeHtml(data.name)}" />
+          <div class="st-autocomplete-menu"></div>
+        </div>
         <select class="form-control st-class-select">${optionsHtml}</select>
         <input type="text" class="form-control st-detail-input" placeholder="堂數進度 / 考核 (如 14-8 C.考核)" value="${escapeHtml(data.detail)}" />
         <button type="button" class="icon-remove-btn" title="移除此列">✕</button>
@@ -1238,15 +1378,25 @@
     `;
 
     const nameInput = row.querySelector(".st-name-input");
+    const acMenu = row.querySelector(".st-autocomplete-menu");
     const classSelect = row.querySelector(".st-class-select");
-    nameInput.addEventListener("change", () => {
-      const found = db.students.find((s) => s.name === nameInput.value.trim());
-      if (found) {
-        classSelect.value = found.classType || "1V1班";
-        if (found.details && !$("teachingExtraNote").value) {
-          $("teachingExtraNote").value = found.details;
-        }
+
+    const applyFoundStudent = (found) => {
+      nameInput.value = found.name;
+      if (found.classType) {
+        classSelect.innerHTML = buildClassTypeOptionsHtml(found.classType, true);
+        classSelect.value = found.classType;
       }
+      if (found.details && !$("teachingExtraNote").value.trim()) {
+        $("teachingExtraNote").value = found.details;
+      }
+    };
+
+    attachStudentAutocomplete(nameInput, acMenu, applyFoundStudent);
+
+    nameInput.addEventListener("change", () => {
+      const found = getKnownStudentsList().find((s) => s.name === nameInput.value.trim());
+      if (found) applyFoundStudent(found);
     });
 
     row.querySelector(".icon-remove-btn").addEventListener("click", () => {
@@ -1261,12 +1411,12 @@
     container.appendChild(row);
   }
 
-  function addExamineeRow(data = { name: "", classType: "", examLevel: "", examMode: "定位模式", examExtra: "", examDetail: "" }) {
+  function addExamineeRow(data = { name: "", classType: "", examLevel: "", examMode: "定位模式", examExtra: "", examDetail: "" }, allowLegacy = false) {
     const container = $("examStudentsContainer");
     const row = document.createElement("div");
     row.className = "sub-row-item exam-student-row";
     const defaultCls = data.classType || (getClassTypesList().includes("1V1班") ? "1V1班" : getClassTypesList()[0]);
-    const optionsHtml = buildClassTypeOptionsHtml(defaultCls);
+    const optionsHtml = buildClassTypeOptionsHtml(defaultCls, allowLegacy);
 
     // 若為舊資料僅有 examDetail，嘗試保留顯示於補充/自訂欄位
     let initLevel = (data.examLevel || "").trim();
@@ -1296,7 +1446,10 @@
 
     row.innerHTML = `
       <div class="exam-row-grid">
-        <input type="text" class="form-control ex-name-input" list="studentDatalist" placeholder="考生姓名 *" value="${escapeHtml(data.name)}" />
+        <div class="st-autocomplete-wrap">
+          <input type="text" class="form-control ex-name-input" autocomplete="off" placeholder="輸入姓名第一個字篩選 *" value="${escapeHtml(data.name)}" />
+          <div class="st-autocomplete-menu"></div>
+        </div>
         <select class="form-control ex-class-select">${optionsHtml}</select>
         <select class="form-control ex-level-select">${levelOptions}</select>
         <select class="form-control ex-mode-select">${modeOptions}</select>
@@ -1308,17 +1461,27 @@
     `;
 
     const nameInput = row.querySelector(".ex-name-input");
+    const acMenu = row.querySelector(".st-autocomplete-menu");
     const classSelect = row.querySelector(".ex-class-select");
     const levelSelect = row.querySelector(".ex-level-select");
     const modeSelect = row.querySelector(".ex-mode-select");
     const extraInput = row.querySelector(".ex-extra-input");
 
-    nameInput.addEventListener("change", () => {
-      const known = getKnownStudentsList().find((s) => s.name === nameInput.value.trim());
-      if (known && known.classType) {
-        classSelect.value = known.classType;
+    const applyFoundExaminee = (found) => {
+      nameInput.value = found.name;
+      if (found.classType) {
+        classSelect.innerHTML = buildClassTypeOptionsHtml(found.classType, true);
+        classSelect.value = found.classType;
       }
       updateExamT3Preview();
+    };
+
+    attachStudentAutocomplete(nameInput, acMenu, applyFoundExaminee);
+
+    nameInput.addEventListener("change", () => {
+      const known = getKnownStudentsList().find((s) => s.name === nameInput.value.trim());
+      if (known) applyFoundExaminee(known);
+      else updateExamT3Preview();
     });
 
     [nameInput, extraInput].forEach((el) => el.addEventListener("input", updateExamT3Preview));
@@ -1457,17 +1620,30 @@
       }
     });
 
-    // 學員下拉快選預帶 (教學 & 陪考)
-    $("selQuickTeachStudent").addEventListener("change", (e) => {
-      if (!e.target.value) return;
-      quickPickStudentIntoForm("teaching", e.target.value);
-      e.target.value = "";
-    });
-    $("selQuickExamStudent").addEventListener("change", (e) => {
-      if (!e.target.value) return;
-      quickPickStudentIntoForm("exam", e.target.value);
-      e.target.value = "";
-    });
+    // 教學表3色塊底色 (色塊1~5 視覺按鈕 + 自選顏色)
+    const tcBar = $("teachingColorPickerBar");
+    if (tcBar) {
+      tcBar.querySelectorAll("[data-tcard-color]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          $("teachingCardColor").value = btn.dataset.tcardColor;
+          $("chkUseCustomTaskColor").checked = false;
+          $("customTaskColorWrap").style.display = "none";
+          syncTeachingColorPickerUi(btn.dataset.tcardColor, "");
+        });
+      });
+    }
+    const tcCustomInp = $("teachingCustomColorPicker");
+    if (tcCustomInp) {
+      const applyTeachCustomColor = (hex) => {
+        $("chkUseCustomTaskColor").checked = true;
+        $("customTaskColorWrap").style.display = "inline-flex";
+        $("inputCustomTaskBg").value = hex;
+        $("inputCustomTaskFg").value = getContrastTextColor(hex);
+        syncTeachingColorPickerUi(undefined, hex);
+      };
+      tcCustomInp.addEventListener("input", (e) => applyTeachCustomColor(e.target.value));
+      tcCustomInp.addEventListener("change", (e) => applyTeachCustomColor(e.target.value));
+    }
 
     $("chkHasTraffic").addEventListener("change", toggleTrafficBody);
     $("trafficDest").addEventListener("change", checkSameDayTrafficHint);
@@ -1508,6 +1684,12 @@
 
     $("chkUseCustomTaskColor").addEventListener("change", (e) => {
       $("customTaskColorWrap").style.display = e.target.checked ? "inline-flex" : "none";
+      syncTeachingColorPickerUi(undefined, e.target.checked ? $("inputCustomTaskBg").value : "");
+    });
+    $("inputCustomTaskBg").addEventListener("input", (e) => {
+      if ($("chkUseCustomTaskColor").checked) {
+        syncTeachingColorPickerUi(undefined, e.target.value);
+      }
     });
 
     $("btnBatchApplyLeaves").addEventListener("click", handleBatchApplyLeaves);
@@ -1826,8 +2008,8 @@
       $("teachingStudentsContainer").innerHTML = "";
       (t.studentsList && t.studentsList.length > 0
         ? t.studentsList
-        : [{ name: "", classType: "1V1班", detail: "" }]
-      ).forEach((s) => addTeachingStudentRow(s));
+        : [{ name: "", classType: getClassTypesList()[0] || "1V1班", detail: "" }]
+      ).forEach((s) => addTeachingStudentRow(s, true));
       $("teachingExtraNote").value = t.studentExtraNote || "";
     } else if (t.category === "exam") {
       $("examVenue").value = t.examVenue !== undefined ? t.examVenue : (db.settings.defaultExamVenue || "弘光科技大學");
@@ -1835,8 +2017,8 @@
       $("examStudentsContainer").innerHTML = "";
       (t.examinees && t.examinees.length > 0
         ? t.examinees
-        : [{ name: "", classType: "1V1班", examLevel: "", examMode: "定位模式", examExtra: "" }]
-      ).forEach((s) => addExamineeRow(s));
+        : [{ name: "", classType: getClassTypesList()[0] || "1V1班", examLevel: "", examMode: "定位模式", examExtra: "" }]
+      ).forEach((s) => addExamineeRow(s, true));
       updateExamT3Preview();
     } else if (t.category === "other") {
       $("otherTitle").value = t.title || "";
@@ -1889,6 +2071,7 @@
       $("inputCustomTaskBg").value = t.customBg;
       $("inputCustomTaskFg").value = t.customFg || "#ffffff";
     }
+    syncTeachingColorPickerUi(t.cardColor || "blue", hasCustomColor ? t.customBg : "");
 
     checkSameDayTrafficHint();
     $("entryFormCard").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2690,6 +2873,7 @@
   function renderAll() {
     applyThemeColors();
     applyCategoryIcons();
+    refreshClassTypeDropdowns(false);
     renderStudentDatalist();
     renderRouteAndAreaQuickChips();
     renderStatsAndBadges();
@@ -2746,37 +2930,6 @@
     return Array.from(map.values());
   }
 
-  function quickPickStudentIntoForm(mode, studentName) {
-    const found = getKnownStudentsList().find((s) => s.name === studentName);
-    if (!found) return;
-
-    if (mode === "teaching") {
-      const rows = Array.from(document.querySelectorAll("#teachingStudentsContainer .teach-student-row"));
-      let targetRow = rows.find((r) => !r.querySelector(".st-name-input").value.trim());
-      if (!targetRow) {
-        addTeachingStudentRow({ name: found.name, classType: found.classType, detail: "" });
-      } else {
-        targetRow.querySelector(".st-name-input").value = found.name;
-        targetRow.querySelector(".st-class-select").value = found.classType || "1V1班";
-      }
-      if (found.details && !$("teachingExtraNote").value.trim()) {
-        $("teachingExtraNote").value = found.details;
-      }
-      showToast(`⚡ 已預帶學員「${found.name}」(${found.classType})`);
-    } else if (mode === "exam") {
-      const rows = Array.from(document.querySelectorAll("#examStudentsContainer .exam-student-row"));
-      let targetRow = rows.find((r) => !r.querySelector(".ex-name-input").value.trim());
-      if (!targetRow) {
-        addExamineeRow({ name: found.name, classType: found.classType, examLevel: "", examMode: "定位模式", examExtra: "" });
-      } else {
-        targetRow.querySelector(".ex-name-input").value = found.name;
-        targetRow.querySelector(".ex-class-select").value = found.classType || "1V1班";
-      }
-      updateExamT3Preview();
-      showToast(`⚡ 已預帶陪考學員「${found.name}」(${found.classType})`);
-    }
-  }
-
   function renderStudentDatalist() {
     const known = getKnownStudentsList();
     const dl = $("studentDatalist");
@@ -2785,32 +2938,6 @@
         .map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.classType)} ${s.defaultArea ? "- " + escapeHtml(s.defaultArea) : ""}</option>`)
         .join("");
     }
-
-    const renderBar = (barId, selId, chipsId, mode) => {
-      const bar = $(barId);
-      const sel = $(selId);
-      const chips = $(chipsId);
-      if (!bar || !sel || !chips) return;
-
-      if (known.length === 0) {
-        bar.style.display = "none";
-        return;
-      }
-      bar.style.display = "block";
-      sel.innerHTML = `<option value="">▾ 從歷史名單快選 (${known.length}人)...</option>` +
-        known.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)} (${escapeHtml(s.classType)})</option>`).join("");
-
-      const topList = known.slice(0, 14);
-      chips.innerHTML = topList
-        .map((s) => `<button type="button" class="chip-btn" data-qst-name="${escapeHtml(s.name)}">👤 ${escapeHtml(s.name)}</button>`)
-        .join("");
-      chips.querySelectorAll("[data-qst-name]").forEach((btn) => {
-        btn.addEventListener("click", () => quickPickStudentIntoForm(mode, btn.dataset.qstName));
-      });
-    };
-
-    renderBar("teachingStudentQuickBar", "selQuickTeachStudent", "teachingStudentChips", "teaching");
-    renderBar("examStudentQuickBar", "selQuickExamStudent", "examStudentChips", "exam");
   }
 
   function getMonthTasks(ym) {
@@ -3235,10 +3362,12 @@
       });
     }
 
+    // 將相同項目名稱的其他費用合併於同一行以「、」串接，格式如：台中航拍停車費90(GS-16219170)、90(HQ-29313387)、240(HQ-)
     let otherExpHtml = "";
     if (summary.expenses.length > 0) {
-      const lines = summary.expenses
-        .map((e) => `<div><strong>${escapeHtml(e.description)}$${formatNum(e.amount)}${e.note ? " (" + escapeHtml(e.note) + ")" : ""}</strong></div>`)
+      const groupedLines = formatGroupedOtherExpensesLines(summary.expenses);
+      const lines = groupedLines
+        .map((ln) => `<div><strong>${escapeHtml(ln)}</strong></div>`)
         .join("");
       otherExpHtml = `
         <div style="margin-top:8px;">
@@ -3346,18 +3475,51 @@
     showToast("✅ 已新增本月其他申請費用！");
   }
 
+  function formatGroupedOtherExpensesLines(expenses) {
+    const groups = new Map();
+    (expenses || []).forEach((e) => {
+      const key = (e.description || "其他費用").trim();
+      if (!groups.has(key)) groups.set(key, []);
+      const amt = formatNum(e.amount);
+      const inv = (e.note || "").trim();
+      groups.get(key).push(inv ? `${amt}(${inv})` : `${amt}`);
+    });
+    const result = [];
+    groups.forEach((items, desc) => {
+      result.push(`${desc}${items.join("、")}`);
+    });
+    return result;
+  }
+
   function renderOtherExpensesManagerList(expenses) {
+    const quickWrap = $("otherExpQuickNames");
+    if (quickWrap) {
+      const uniqueNames = Array.from(new Set(expenses.map((e) => (e.description || "").trim()).filter(Boolean)));
+      if (uniqueNames.length > 0) {
+        quickWrap.innerHTML = `<span style="font-size:0.75rem; color:var(--text-muted); align-self:center;">同項目快選：</span>` +
+          uniqueNames.map((n) => `<button type="button" class="chip-btn" data-quick-exp-name="${escapeHtml(n)}">+ ${escapeHtml(n)}</button>`).join("");
+        quickWrap.querySelectorAll("[data-quick-exp-name]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            $("expDesc").value = btn.dataset.quickExpName;
+            $("expAmount").focus();
+          });
+        });
+      } else {
+        quickWrap.innerHTML = "";
+      }
+    }
+
     const box = $("otherExpensesList");
     if (!box) return;
     if (expenses.length === 0) {
-      box.innerHTML = `<div style="font-size:0.83rem; color:var(--text-muted);">本月尚無其他代墊/運費申請項目。</div>`;
+      box.innerHTML = `<div style="font-size:0.83rem; color:var(--text-muted);">本月尚無其他代墊/停車費/運費申請項目。</div>`;
       return;
     }
     box.innerHTML = expenses
       .map(
         (e) => `
         <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#f8fafc; border-radius:6px; margin-bottom:6px; font-size:0.86rem;">
-          <span><strong>${escapeHtml(e.description)}</strong> — $${formatNum(e.amount)} ${e.note ? "(" + escapeHtml(e.note) + ")" : ""}</span>
+          <span><strong>${escapeHtml(e.description)}</strong> — ${formatNum(e.amount)}${e.note ? "(" + escapeHtml(e.note) + ")" : ""}</span>
           <button type="button" class="btn btn-sm btn-danger" data-del-exp="${e.id}">刪除</button>
         </div>
       `
@@ -4158,8 +4320,41 @@
     }
 
     const clsModeSel = $("setExamClassDisplayMode");
+    const curExamClsMode = (db.settings && db.settings.examClassDisplayMode) || "short";
     if (clsModeSel) {
-      clsModeSel.value = db.settings.examClassDisplayMode || "full";
+      clsModeSel.value = curExamClsMode;
+    }
+
+    // 渲染「表3陪考班別客製化對照文字」編輯器
+    const shortMapWrap = $("examClassShortMapWrap");
+    const shortMapEditor = $("examClassShortMapEditor");
+    if (shortMapWrap && shortMapEditor) {
+      shortMapWrap.style.display = curExamClsMode === "short" ? "block" : "none";
+      const classes = getClassTypesList();
+      const sMap = (db.settings && db.settings.examClassShortMap) || {};
+      shortMapEditor.innerHTML = classes
+        .map((cls) => {
+          const val = Object.prototype.hasOwnProperty.call(sMap, cls)
+            ? sMap[cls]
+            : (EXAM_CLASS_SHORT[cls] !== undefined ? EXAM_CLASS_SHORT[cls] : cls);
+          return `
+            <div class="exam-class-map-row">
+              <span>${escapeHtml(cls)} ➔</span>
+              <input type="text" class="form-control" data-exam-cls-alias="${escapeHtml(cls)}" value="${escapeHtml(val)}" placeholder="表3顯示文字 (留空則隱藏)" />
+            </div>
+          `;
+        })
+        .join("");
+
+      shortMapEditor.querySelectorAll("[data-exam-cls-alias]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          if (!db.settings.examClassShortMap) db.settings.examClassShortMap = { ...EXAM_CLASS_SHORT };
+          db.settings.examClassShortMap[inp.dataset.examClsAlias] = inp.value.trim();
+          saveDatabase(db);
+          updateExamT3Preview();
+          renderTable3();
+        });
+      });
     }
 
     // 同步五大分類符號輸入框
@@ -4406,9 +4601,22 @@
       pushUndoSnapshot("恢復預設班別");
       db.settings.classTypes = [...CLASS_TYPES];
       saveDatabase(db);
-      refreshClassTypeDropdowns();
+      refreshClassTypeDropdowns(false);
       renderSettingsTab();
       showToast("↺ 已恢復預設班別清單");
+    });
+
+    $("newClassTypeInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        $("btnAddClassType").click();
+      }
+    });
+    $("newExamLevelInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        $("btnAddExamLevel").click();
+      }
     });
 
     $("btnAddExamLevel").addEventListener("click", () => {
@@ -4635,11 +4843,8 @@
       `;
     });
 
-    const expRows = summary.expenses
-      .map(
-        (e) =>
-          `<tr><td colspan="4" style="font-weight:bold;">${escapeHtml(e.description)}$${formatNum(e.amount)}${e.note ? " (" + escapeHtml(e.note) + ")" : ""}</td></tr>`
-      )
+    const expRows = formatGroupedOtherExpensesLines(summary.expenses)
+      .map((ln) => `<tr><td colspan="4" style="font-weight:bold;">${escapeHtml(ln)}</td></tr>`)
       .join("");
 
     const dispSumEtag = footerOv.sumEtagOverride || formatNum(summary.totalEtag);

@@ -13,10 +13,10 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="format-detection" content="telephone=no" />
 
-  <link rel="manifest" href="./manifest.json?v=1.4.4" />
+  <link rel="manifest" href="./manifest.json?v=1.5.1" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.4.4" />
+  <link rel="stylesheet" href="./styles.css?v=1.5.1" />
 </head>
 <body>
   <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
@@ -41,7 +41,7 @@
           <img src="./icon-192.png" alt="C.執勤員管制" />
         </div>
         <div>
-          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.4.4</span></h1>
+          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.5.1</span></h1>
           <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆</p>
           <div class="creator-tag-mobile" style="margin-top:1px;">© 由 宮驍衛 製作</div>
         </div>
@@ -221,7 +221,7 @@
               <div class="form-section-title">
                 <span><span data-cat-icon="teaching">🎓</span> 教學區域與學員資訊</span>
               </div>
-              <div class="form-row-3">
+              <div class="form-row">
                 <div class="form-group">
                   <label for="teachingAreaInput">教學區域 / 場地 *</label>
                   <input type="text" id="teachingAreaInput" class="form-control" list="areaDatalist" placeholder="如：中彰、麻糍埔、虎尾" value="" />
@@ -235,15 +235,21 @@
                   <label for="teachingTable2Region">表2簡曆顯示</label>
                   <input type="text" id="teachingTable2Region" class="form-control" placeholder="如：中彰、南屯" value="" />
                 </div>
-                <div class="form-group">
-                  <label for="teachingCardColor">表3色塊底色</label>
-                  <select id="teachingCardColor" class="form-control">
-                    <option value="blue">色塊1</option>
-                    <option value="yellow">色塊2</option>
-                    <option value="pink">色塊3</option>
-                    <option value="green">色塊4</option>
-                    <option value="purple">色塊5</option>
-                  </select>
+              </div>
+
+              <div class="form-group" style="margin-bottom:10px;">
+                <label>表3色塊底色（可直接看見顏色，或點「自選」挑任意色）</label>
+                <input type="hidden" id="teachingCardColor" value="blue" />
+                <div class="teach-color-picker-bar" id="teachingColorPickerBar">
+                  <button type="button" class="teach-color-swatch-btn active" data-tcard-color="blue"><span class="tc-dot"></span>色塊1</button>
+                  <button type="button" class="teach-color-swatch-btn" data-tcard-color="yellow"><span class="tc-dot"></span>色塊2</button>
+                  <button type="button" class="teach-color-swatch-btn" data-tcard-color="pink"><span class="tc-dot"></span>色塊3</button>
+                  <button type="button" class="teach-color-swatch-btn" data-tcard-color="green"><span class="tc-dot"></span>色塊4</button>
+                  <button type="button" class="teach-color-swatch-btn" data-tcard-color="purple"><span class="tc-dot"></span>色塊5</button>
+                  <label class="teach-custom-color-label" id="teachCustomColorLabel" title="自選此堂課的專屬表3底色">
+                    <input type="color" id="teachingCustomColorPicker" value="#bae6fd" />
+                    <span>🎨 自選</span>
+                  </label>
                 </div>
               </div>
 
@@ -257,14 +263,8 @@
                     <button type="button" class="btn btn-sm btn-secondary" id="btnAddTeachStudent">+ 同堂加人</button>
                   </div>
                 </div>
-                <div class="student-quick-bar" id="teachingStudentQuickBar">
-                  <div class="student-quick-head">
-                    <span>⚡ 快速預帶曾輸入過的學員（點選自動填入姓名與班別）</span>
-                    <select id="selQuickTeachStudent" class="form-control" style="width:auto; min-height:30px; padding:2px 8px; font-size:0.8rem;">
-                      <option value="">▾ 從歷史名單快選...</option>
-                    </select>
-                  </div>
-                  <div class="quick-chips" id="teachingStudentChips"></div>
+                <div style="font-size:0.78rem; color:var(--primary); font-weight:600; margin-bottom:6px;">
+                  💡 在下方輸入姓氏或姓名第一個字，會自動篩選歷史學員並帶入班別！
                 </div>
                 <div class="sub-rows-list" id="teachingStudentsContainer"></div>
               </div>
@@ -297,14 +297,8 @@
                   <label style="margin:0;">陪考學員姓名、班別、報考級別與飛航模式 *</label>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnAddExaminee">+ 同場加人</button>
                 </div>
-                <div class="student-quick-bar" id="examStudentQuickBar">
-                  <div class="student-quick-head">
-                    <span>⚡ 快速預帶曾輸入過的學員</span>
-                    <select id="selQuickExamStudent" class="form-control" style="width:auto; min-height:30px; padding:2px 8px; font-size:0.8rem;">
-                      <option value="">▾ 從歷史名單快選...</option>
-                    </select>
-                  </div>
-                  <div class="quick-chips" id="examStudentChips"></div>
+                <div style="font-size:0.78rem; color:var(--primary); font-weight:600; margin-bottom:6px;">
+                  💡 在下方輸入考生姓氏第一個字，會自動篩選歷史學員並帶入班別！
                 </div>
                 <div class="sub-rows-list" id="examStudentsContainer"></div>
               </div>
@@ -569,26 +563,30 @@
 
       <!-- 本月其他申請費用管理區 -->
       <div class="card no-print" id="otherExpenseManager" style="max-width:860px; margin:0 auto 14px; display:none;">
-        <div class="card-header" style="margin-bottom:10px; padding-bottom:8px;">
-          <h3 class="card-title" style="font-size:0.95rem;">📦 本月其他代墊 / 運費 / 維修申請項目</h3>
+        <div class="card-header" style="margin-bottom:8px; padding-bottom:8px;">
+          <h3 class="card-title" style="font-size:0.95rem;">📦 本月其他代墊 / 停車費 / 運費與發票申請</h3>
+        </div>
+        <div style="font-size:0.79rem; color:var(--primary); font-weight:600; margin-bottom:10px;">
+          💡 相同項目名稱（如多筆「台中航拍停車費」）會自動合併於同一行以「、」串接並顯示發票號碼，金額自動加總至申請總費用！
         </div>
         <div class="form-row-3" style="align-items:end; margin-bottom:10px;">
           <div class="form-group">
-            <label for="expDesc">費用項目說明</label>
-            <input type="text" id="expDesc" class="form-control" placeholder="如：P4P電池維修寄至高雄尤娜運費" />
+            <label for="expDesc">費用項目名稱 *</label>
+            <input type="text" id="expDesc" class="form-control" placeholder="如：台中航拍停車費" />
           </div>
           <div class="form-group">
-            <label for="expAmount">金額 ($)</label>
-            <input type="number" inputmode="numeric" id="expAmount" class="form-control" placeholder="130" />
+            <label for="expAmount">金額 ($) *</label>
+            <input type="number" inputmode="numeric" id="expAmount" class="form-control" placeholder="90" />
           </div>
           <div class="form-group" style="display:flex; gap:6px; align-items:end;">
             <div style="flex:1;">
-              <label for="expNote">單號 / 備註</label>
-              <input type="text" id="expNote" class="form-control" placeholder="如：GZ-03488415" />
+              <label for="expNote">發票號碼 / 單號 (選填)</label>
+              <input type="text" id="expNote" class="form-control" placeholder="如：GS-16219170" />
             </div>
             <button type="button" class="btn btn-primary" id="btnAddOtherExpense">新增</button>
           </div>
         </div>
+        <div class="quick-chips" id="otherExpQuickNames" style="margin-bottom:8px;"></div>
         <div id="otherExpensesList"></div>
       </div>
 
@@ -902,14 +900,19 @@
               </div>
             </div>
             <div class="form-group">
-              <label for="setExamClassDisplayMode">表3陪考班別顯示方式</label>
+              <label for="setExamClassDisplayMode">表3陪考班別顯示方式（可客製化對照文字）</label>
               <select id="setExamClassDisplayMode" class="form-control">
-                <option value="full">完整班別名稱（如：1V1班、團體班、1V1eco班）</option>
-                <option value="short">精簡縮寫（如：1v1、團課、1v1eco）</option>
+                <option value="short">自訂對照簡稱（依下方客製化文字顯示）</option>
+                <option value="full">完整班別名稱（直接顯示原班別）</option>
+                <option value="none">不顯示班別（僅顯示考生姓名與級別）</option>
               </select>
             </div>
           </div>
           <div class="quick-chips" id="examLevelsTags"></div>
+          <div id="examClassShortMapWrap" style="margin-top:14px; padding-top:12px; border-top:1px dashed var(--border-light);">
+            <div style="font-size:0.84rem; font-weight:800; color:#334155;">✏️ 自訂各班別在「表3陪考」的顯示文字（輸入立即自動儲存，留空則不顯示括號）：</div>
+            <div class="exam-class-map-grid" id="examClassShortMapEditor"></div>
+          </div>
         </div>
 
         <!-- 3.6 自訂五大分類符號 (支援 iPhone 內建全部 Emoji 鍵盤符號) -->
@@ -989,7 +992,7 @@
         <!-- 4. 系統版本與版權宣告資訊 -->
         <div class="card" style="grid-column: 1 / -1; text-align:center; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
           <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:4px;">
-            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.4.4</span>
+            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.5.1</span>
           </div>
           <div style="font-size:0.9rem; font-weight:700; color:#334155; margin-bottom:10px;">
             版權宣告：© 2026 由 <strong>宮驍衛</strong> 製作 ｜ All Rights Reserved. 版權所有
@@ -1006,7 +1009,7 @@
   <footer class="app-footer">
     <div class="app-footer-inner">
       <div>
-        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.4.4</strong>
+        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.5.1</strong>
       </div>
       <div>
         © 2026 <span class="copyright-highlight">由 宮驍衛 製作</span> ｜ 版權所有 All Rights Reserved.
@@ -1404,8 +1407,8 @@
   <!-- 訊息提示 Toast -->
   <div class="toast-box" id="toastBox"></div>
 
-  <script src="./data.js?v=1.4.4"></script>
-  <script src="./canvas-export.js?v=1.4.4"></script>
-  <script src="./app.js?v=1.4.4"></script>
+  <script src="./data.js?v=1.5.1"></script>
+  <script src="./canvas-export.js?v=1.5.1"></script>
+  <script src="./app.js?v=1.5.1"></script>
 </body>
 </html>

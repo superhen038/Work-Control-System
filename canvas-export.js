@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.4.1)
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.5.1)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -60,6 +60,22 @@ window.ReportCanvasExporter = (function () {
     return { origin, destination, leftBr, rightBr, note: t.trafficNote || "", isMulti: false };
   }
 
+  function formatGroupedExpensesLines(expenses) {
+    const groups = new Map();
+    (expenses || []).forEach((e) => {
+      const key = (e.description || "其他費用").trim();
+      if (!groups.has(key)) groups.set(key, []);
+      const amt = fmtNum(e.amount);
+      const inv = (e.note || "").trim();
+      groups.get(key).push(inv ? `${amt}(${inv})` : `${amt}`);
+    });
+    const lines = [];
+    groups.forEach((items, desc) => {
+      lines.push(`${desc}${items.join("、")}`);
+    });
+    return lines;
+  }
+
   // =========================================================================
   // 繪製 表1：交通資料彙整表
   // =========================================================================
@@ -110,7 +126,8 @@ window.ReportCanvasExporter = (function () {
 
     const tableBodyH = rowHeights.reduce((a, b) => a + b, 0);
     const sumBoxH = 60;
-    const expCount = summary.expenses.length;
+    const groupedExpLines = formatGroupedExpensesLines(summary.expenses);
+    const expCount = groupedExpLines.length;
     const extraNoteLines = fOv.extraFooterNote ? fOv.extraFooterNote.split("\n").filter(Boolean) : [];
     const footerH = 126 + (expCount > 0 ? 28 + expCount * 24 : 0) + (extraNoteLines.length > 0 ? 14 + extraNoteLines.length * 22 : 0);
     const H = padY + topTitleH + headerH + tableBodyH + sumBoxH + footerH + padY;
@@ -226,10 +243,11 @@ window.ReportCanvasExporter = (function () {
               ctx.fillStyle = "#1e293b";
               ctx.fillText(info.line2, x3 + 24, ty + 20);
             } else {
-              // 上行：固定左起點 —— 置中目的地 —— 右回程點，每列垂直完全對齊
+              // 上行：精簡固定寬度區塊 (395px)，固定短線 (24px)，每列起訖與括號整齊對齊
+              const blockW = Math.min(395, colDesc - 28);
               const padL = x3 + 14;
-              const padR = x3 + colDesc - 14;
-              const centerX = x3 + colDesc / 2;
+              const padR = padL + blockW;
+              const centerX = padL + blockW / 2;
 
               ctx.textAlign = "left";
               ctx.fillText(info.origin, padL, ty);
@@ -239,41 +257,33 @@ window.ReportCanvasExporter = (function () {
               ctx.fillText(info.origin, padR, ty);
               const wOrigR = ctx.measureText(info.origin).width;
 
-              const maxDestW = Math.max(80, colDesc - 28 - wOrigL - wOrigR - 36);
-              let destStr = info.destination;
-              ctx.textAlign = "center";
-              const wDestRaw = ctx.measureText(destStr).width;
-              const drawDestW = Math.min(wDestRaw, maxDestW);
-              ctx.fillText(destStr, centerX, ty, maxDestW);
+              const dashW = 24;
+              const lLineStart = padL + wOrigL + 4;
+              const lLineEnd = lLineStart + dashW;
+              const rLineEnd = padR - wOrigR - 4;
+              const rLineStart = rLineEnd - dashW;
 
-              // 左右連接橫線
-              const lLineStart = padL + wOrigL + 5;
-              const lLineEnd = centerX - drawDestW / 2 - 5;
-              const rLineStart = centerX + drawDestW / 2 + 5;
-              const rLineEnd = padR - wOrigR - 5;
               ctx.strokeStyle = "#111111";
-              ctx.lineWidth = 1.3;
-              if (lLineEnd > lLineStart + 4) {
-                ctx.beginPath();
-                ctx.moveTo(lLineStart, ty);
-                ctx.lineTo(lLineEnd, ty);
-                ctx.stroke();
-              }
-              if (rLineEnd > rLineStart + 4) {
-                ctx.beginPath();
-                ctx.moveTo(rLineStart, ty);
-                ctx.lineTo(rLineEnd, ty);
-                ctx.stroke();
-              }
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.moveTo(lLineStart, ty);
+              ctx.lineTo(lLineEnd, ty);
+              ctx.moveTo(rLineStart, ty);
+              ctx.lineTo(rLineEnd, ty);
+              ctx.stroke();
+
+              const maxDestW = Math.max(80, rLineStart - lLineEnd - 8);
+              ctx.textAlign = "center";
+              ctx.fillText(info.destination, centerX, ty, maxDestW);
 
               // 下行：固定三欄對齊 (去程括號 | 備註置中 | 回程括號)
               ctx.fillStyle = "#1e293b";
               ctx.textAlign = "center";
-              ctx.fillText(info.leftBr, x3 + 54, ty + 20);
+              ctx.fillText(info.leftBr, padL + 36, ty + 20);
               if (info.note) {
-                ctx.fillText(info.note, centerX, ty + 20, colDesc - 190);
+                ctx.fillText(info.note, centerX, ty + 20, blockW - 148);
               }
-              ctx.fillText(info.rightBr, x3 + colDesc - 54, ty + 20);
+              ctx.fillText(info.rightBr, padR - 36, ty + 20);
               ctx.textAlign = "left";
             }
             ty += 46;
@@ -341,10 +351,10 @@ window.ReportCanvasExporter = (function () {
       fy += 28;
       ctx.font = `600 15.5px ${FONT_FAMILY}`;
       ctx.fillText("本月申請之其他費用為：", x0, fy);
-      summary.expenses.forEach((e) => {
+      groupedExpLines.forEach((lineStr) => {
         fy += 24;
         ctx.font = `800 15.5px ${FONT_FAMILY}`;
-        ctx.fillText(`${e.description}$${fmtNum(e.amount)}${e.note ? " (" + e.note + ")" : ""}`, x0, fy);
+        ctx.fillText(lineStr, x0, fy, tableW);
       });
     }
 
