@@ -1,5 +1,5 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v1.7.0)
+   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v1.8.0)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -75,7 +75,8 @@ const DEFAULT_COLORS = {
   t3TeachYellowBg: "#ffe699",
   t3TeachPinkBg: "#f4cccc",
   t3TeachGreenBg: "#d1fae5",
-  t3TeachPurpleBg: "#e9d5ff"
+  t3TeachPurpleBg: "#e9d5ff",
+  t4TrafficBg: "#e0f2fe"
 };
 
 const DEFAULT_CATEGORY_ICONS = {
@@ -83,7 +84,9 @@ const DEFAULT_CATEGORY_ICONS = {
   teaching: "🎓",
   exam: "🏅",
   other: "📋",
-  leave: "🌿"
+  leave: "🌿",
+  traffic: "🚗",
+  total: "⏱️"
 };
 
 const DEFAULT_HEADERS = {

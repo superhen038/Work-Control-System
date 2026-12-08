@@ -2447,3 +2447,42 @@ textarea.form-control {
   padding: 5px 2px;
   font-size: 0.66rem;
 }
+
+/* ==========================================================================
+   v1.8.0 表4 交通往返整欄自訂底色、底部欄位名稱列、6卡摘要網格
+   ========================================================================== */
+:root {
+  --t4-traffic-bg: #e0f2fe;
+}
+
+.t4-col-traffic {
+  background-color: var(--t4-traffic-bg) !important;
+}
+
+.t4-bottom-labels-row td {
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: center;
+  padding: 5px 4px;
+  border-top: 1.5px solid #94a3b8;
+}
+
+.t4-stats-6 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .t4-stats-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .t4-stats-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

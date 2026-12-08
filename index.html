@@ -13,10 +13,10 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="format-detection" content="telephone=no" />
 
-  <link rel="manifest" href="./manifest.json?v=1.7.2" />
+  <link rel="manifest" href="./manifest.json?v=1.8.0" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.7.2" />
+  <link rel="stylesheet" href="./styles.css?v=1.8.0" />
 </head>
 <body>
   <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
@@ -41,7 +41,7 @@
           <img src="./icon-192.png" alt="C.執勤員管制" />
         </div>
         <div>
-          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.7.2</span></h1>
+          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.8.0</span></h1>
           <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆 ・ 表4 工時統計</p>
           <div class="creator-tag-mobile" style="margin-top:1px;">© 由 宮驍衛 製作</div>
         </div>
@@ -718,7 +718,7 @@
         <div>
           <strong>⏱️ 表4：工時統計表（週工時 ＆ 月工時）</strong>
           <div style="font-size:0.79rem; color:var(--text-muted);">
-            💡 對應系統 4 大類別（1.航拍 / 2.教學 / 3.陪考 / 4.其他）分開計算；交通往返以「分鐘 ÷ 60（四捨五入至小數點1位）」換算！
+            💡 對應系統 4 大類別（航拍 / 教學 / 陪考 / 其他）分開計算，欄位符號自動連動系統設定；交通往返以「分鐘 ÷ 60（四捨五入至小數點1位）」換算！
           </div>
         </div>
         <div class="report-toolbar-actions">
@@ -726,13 +726,18 @@
             <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
             <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
           </div>
+          <button type="button" class="btn btn-sm btn-secondary" id="btnT4QuickEditIcons" title="自訂上方卡片與欄位的小圖示（支援手機內建符號）">🎭 改符號</button>
+          <label class="btn btn-sm btn-secondary" style="gap:5px; cursor:pointer;" title="點此直接修改「交通往返」整欄底色">
+            🎨 交通欄底色
+            <input type="color" id="inputT4TrafficBg" value="#e0f2fe" style="width:20px; height:20px; border:1px solid #94a3b8; border-radius:4px; padding:0; background:transparent; cursor:pointer;" />
+          </label>
           <button type="button" class="btn btn-sm btn-success" id="btnExportT4Excel">📊 Excel</button>
           <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印</button>
         </div>
       </div>
 
-      <!-- 當月工時重點摘要卡 -->
-      <div class="stats-row" id="t4MonthSummaryCards" style="max-width:960px; margin:0 auto 14px;"></div>
+      <!-- 當月工時重點摘要卡（6 張獨立卡片：航拍 / 教學 / 陪考 / 其他 / 交通 / 總工時） -->
+      <div class="t4-stats-6" id="t4MonthSummaryCards"></div>
 
       <div class="report-scroll-viewport" id="viewportTable4">
         <div class="report-paper-t4" id="reportTable4Paper"></div>
@@ -1121,6 +1126,30 @@
                 <button type="button" class="chip-btn" data-pick-icon="🏠">🏠</button>
               </div>
             </div>
+            <div class="cat-icon-edit-item">
+              <label for="catIconTraffic">交通往返 符號（表4）</label>
+              <input type="text" id="catIconTraffic" data-cat-icon-input="traffic" class="form-control cat-icon-input" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="點此選符號" />
+              <div style="font-size:0.7rem; color:var(--text-muted); text-align:center;">👆 點上方框開啟手機 😀 鍵盤</div>
+              <div class="quick-chips" data-icon-picks="traffic">
+                <button type="button" class="chip-btn" data-pick-icon="🚗">🚗</button>
+                <button type="button" class="chip-btn" data-pick-icon="🚙">🚙</button>
+                <button type="button" class="chip-btn" data-pick-icon="🚐">🚐</button>
+                <button type="button" class="chip-btn" data-pick-icon="🛣️">🛣️</button>
+                <button type="button" class="chip-btn" data-pick-icon="⛽">⛽</button>
+              </div>
+            </div>
+            <div class="cat-icon-edit-item">
+              <label for="catIconTotal">總工時 符號（表4）</label>
+              <input type="text" id="catIconTotal" data-cat-icon-input="total" class="form-control cat-icon-input" inputmode="text" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="24" placeholder="點此選符號" />
+              <div style="font-size:0.7rem; color:var(--text-muted); text-align:center;">👆 點上方框開啟手機 😀 鍵盤</div>
+              <div class="quick-chips" data-icon-picks="total">
+                <button type="button" class="chip-btn" data-pick-icon="⏱️">⏱️</button>
+                <button type="button" class="chip-btn" data-pick-icon="⏰">⏰</button>
+                <button type="button" class="chip-btn" data-pick-icon="🕒">🕒</button>
+                <button type="button" class="chip-btn" data-pick-icon="📊">📊</button>
+                <button type="button" class="chip-btn" data-pick-icon="⚡">⚡</button>
+              </div>
+            </div>
           </div>
           <button type="button" class="btn btn-primary" id="btnSaveCatIcons" style="margin-top:12px; width:100%;">💾 儲存分類符號設定</button>
         </div>
@@ -1128,7 +1157,7 @@
         <!-- 4. 系統版本與版權宣告資訊 -->
         <div class="card" style="grid-column: 1 / -1; text-align:center; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
           <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:4px;">
-            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.7.2</span>
+            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.8.0</span>
           </div>
           <div style="font-size:0.9rem; font-weight:700; color:#334155; margin-bottom:10px;">
             版權宣告：© 2026 由 <strong>宮驍衛</strong> 製作 ｜ All Rights Reserved. 版權所有
@@ -1145,7 +1174,7 @@
   <footer class="app-footer">
     <div class="app-footer-inner">
       <div>
-        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.7.2</strong>
+        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.8.0</strong>
       </div>
       <div>
         © 2026 <span class="copyright-highlight">由 宮驍衛 製作</span> ｜ 版權所有 All Rights Reserved.
@@ -1252,7 +1281,7 @@
   <div class="modal-backdrop" id="colorCustomModal">
     <div class="modal-card" style="max-width:680px;">
       <div class="card-header">
-        <h3 class="card-title">🎨 自訂表1 ～ 表3 報表顏色</h3>
+        <h3 class="card-title">🎨 自訂表1 ～ 表4 報表顏色</h3>
         <button type="button" class="btn btn-sm btn-secondary" id="btnCloseColorModal">✕</button>
       </div>
       <p style="font-size:0.83rem; color:var(--text-muted); margin-top:0;">
@@ -1289,6 +1318,7 @@
         <label class="color-item-box"><span>表3 色塊3</span><input type="color" data-color-key="t3TeachPinkBg" /></label>
         <label class="color-item-box"><span>表3 色塊4</span><input type="color" data-color-key="t3TeachGreenBg" /></label>
         <label class="color-item-box"><span>表3 色塊5</span><input type="color" data-color-key="t3TeachPurpleBg" /></label>
+        <label class="color-item-box"><span>表4 交通往返欄底色</span><input type="color" data-color-key="t4TrafficBg" /></label>
       </div>
 
       <div style="display:flex; justify-content:space-between; gap:8px; margin-top:18px;">
@@ -1543,8 +1573,8 @@
   <!-- 訊息提示 Toast -->
   <div class="toast-box" id="toastBox"></div>
 
-  <script src="./data.js?v=1.7.2"></script>
-  <script src="./canvas-export.js?v=1.7.2"></script>
-  <script src="./app.js?v=1.7.2"></script>
+  <script src="./data.js?v=1.8.0"></script>
+  <script src="./canvas-export.js?v=1.8.0"></script>
+  <script src="./app.js?v=1.8.0"></script>
 </body>
 </html>

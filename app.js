@@ -1,12 +1,12 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.7.0)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.8.0)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.7.2";
+  const APP_VERSION = "1.8.0";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -85,7 +85,8 @@
       t3TeachYellowBg: "#fef08a",
       t3TeachPinkBg: "#fce7f3",
       t3TeachGreenBg: "#dcfce7",
-      t3TeachPurpleBg: "#f3e8ff"
+      t3TeachPurpleBg: "#f3e8ff",
+      t4TrafficBg: "#e0f2fe"
     },
     ocean: {
       t1EtagBg: "#bae6fd",
@@ -103,7 +104,8 @@
       t3TeachYellowBg: "#fde68a",
       t3TeachPinkBg: "#ddd6fe",
       t3TeachGreenBg: "#a7f3d0",
-      t3TeachPurpleBg: "#e0e7ff"
+      t3TeachPurpleBg: "#e0e7ff",
+      t4TrafficBg: "#cffafe"
     },
     warm: {
       t1EtagBg: "#fed7aa",
@@ -121,7 +123,8 @@
       t3TeachYellowBg: "#fef3c7",
       t3TeachPinkBg: "#ffe4e6",
       t3TeachGreenBg: "#dcfce7",
-      t3TeachPurpleBg: "#f3e8ff"
+      t3TeachPurpleBg: "#f3e8ff",
+      t4TrafficBg: "#ffedd5"
     }
   };
 
@@ -453,6 +456,10 @@
     root.setProperty("--cal-pink-bg", c.t3TeachPinkBg);
     root.setProperty("--cal-green-bg", c.t3TeachGreenBg || "#d1fae5");
     root.setProperty("--cal-purple-bg", c.t3TeachPurpleBg || "#e9d5ff");
+    root.setProperty("--t4-traffic-bg", c.t4TrafficBg || "#e0f2fe");
+    if ($("inputT4TrafficBg")) {
+      $("inputT4TrafficBg").value = c.t4TrafficBg || "#e0f2fe";
+    }
     syncTeachingColorPickerUi();
   }
 
@@ -4450,28 +4457,33 @@
 
     if (cardsBox) {
       cardsBox.innerHTML = `
-        <div class="stat-card aerial">
-          <div class="stat-label">${escapeHtml(icons.aerial)} 1.航拍時數</div>
+        <div class="stat-card aerial" title="點上方「🎭 改符號」可自訂圖示">
+          <div class="stat-label">${escapeHtml(icons.aerial)} 航拍時數</div>
           <div class="stat-value">${data.monthAerialHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
           <div class="stat-sub">本月航拍執勤</div>
         </div>
-        <div class="stat-card teaching">
-          <div class="stat-label">${escapeHtml(icons.teaching)} 2.教學時數</div>
+        <div class="stat-card teaching" title="點上方「🎭 改符號」可自訂圖示">
+          <div class="stat-label">${escapeHtml(icons.teaching)} 教學時數</div>
           <div class="stat-value">${data.monthTeachHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
           <div class="stat-sub">本月場地教學</div>
         </div>
-        <div class="stat-card exam">
-          <div class="stat-label">${escapeHtml(icons.exam)} 3.陪考時數</div>
+        <div class="stat-card exam" title="點上方「🎭 改符號」可自訂圖示">
+          <div class="stat-label">${escapeHtml(icons.exam)} 陪考時數</div>
           <div class="stat-value">${data.monthExamHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
           <div class="stat-sub">本月考場陪考</div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">${escapeHtml(icons.other)} 4.其他時數</div>
+        <div class="stat-card" title="點上方「🎭 改符號」可自訂圖示">
+          <div class="stat-label">${escapeHtml(icons.other)} 其他時數</div>
           <div class="stat-value">${data.monthOtherHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
           <div class="stat-sub">會議 / 維修 / 其他</div>
         </div>
-        <div class="stat-card traffic">
-          <div class="stat-label">🚗 交通 & 總工時</div>
+        <div class="stat-card traffic" title="點上方「🎭 改符號」可自訂圖示">
+          <div class="stat-label">${escapeHtml(icons.traffic)} 交通往返</div>
+          <div class="stat-value">${data.monthTrafficHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
+          <div class="stat-sub">共 ${data.monthDriveMins} 分鐘</div>
+        </div>
+        <div class="stat-card" style="border-left-color:#2563eb;" title="點上方「🎭 改符號」可自訂圖示">
+          <div class="stat-label">${escapeHtml(icons.total)} 本月總工時</div>
           <div class="stat-value">${data.monthTotalHr.toFixed(1)} <span style="font-size:0.84rem;font-weight:600;">hr</span></div>
           <div class="stat-sub">執勤 ${data.monthDutyHr.toFixed(1)}h ＋ 交通 ${data.monthTrafficHr.toFixed(1)}h</div>
         </div>
@@ -4499,7 +4511,7 @@
         wg.rows.forEach((r) => {
           const linesHtml = r.descLines.map((ln) => `<div class="t4-item-line">${escapeHtml(ln)}</div>`).join("");
           const trafficCell = r.trafficHr > 0
-            ? `${r.trafficHr.toFixed(1)}<div style="font-size:0.7rem; color:#64748b; font-weight:600;">(${r.driveMins}分)</div>`
+            ? `${r.trafficHr.toFixed(1)}<div style="font-size:0.7rem; color:#475569; font-weight:600;">(${r.driveMins}分)</div>`
             : "—";
           tbodyHtml += `
             <tr>
@@ -4509,7 +4521,7 @@
               <td class="t4-col-num">${fmtHr(r.teachHr)}</td>
               <td class="t4-col-num">${fmtHr(r.examHr)}</td>
               <td class="t4-col-num">${fmtHr(r.otherHr)}</td>
-              <td class="t4-col-num">${trafficCell}</td>
+              <td class="t4-col-num t4-col-traffic">${trafficCell}</td>
               <td class="t4-col-num">${r.totalHr.toFixed(1)}</td>
             </tr>
           `;
@@ -4521,7 +4533,7 @@
             <td class="t4-col-num">${wg.weekTeachHr.toFixed(1)}</td>
             <td class="t4-col-num">${wg.weekExamHr.toFixed(1)}</td>
             <td class="t4-col-num">${wg.weekOtherHr.toFixed(1)}</td>
-            <td class="t4-col-num">${wg.weekTrafficHr.toFixed(1)}</td>
+            <td class="t4-col-num t4-col-traffic">${wg.weekTrafficHr.toFixed(1)}</td>
             <td class="t4-col-num">${wg.weekTotalHr.toFixed(1)}</td>
           </tr>
         `;
@@ -4534,15 +4546,24 @@
           <td class="t4-col-num">${data.monthTeachHr.toFixed(1)}</td>
           <td class="t4-col-num">${data.monthExamHr.toFixed(1)}</td>
           <td class="t4-col-num">${data.monthOtherHr.toFixed(1)}</td>
-          <td class="t4-col-num">${data.monthTrafficHr.toFixed(1)}</td>
+          <td class="t4-col-num t4-col-traffic">${data.monthTrafficHr.toFixed(1)}</td>
           <td class="t4-col-num">${data.monthTotalHr.toFixed(1)}</td>
+        </tr>
+        <tr class="t4-bottom-labels-row">
+          <td colspan="2" style="text-align:right; color:#64748b;">欄位對照 ➔</td>
+          <td class="t4-col-num">航拍</td>
+          <td class="t4-col-num">教學</td>
+          <td class="t4-col-num">陪考</td>
+          <td class="t4-col-num">其他</td>
+          <td class="t4-col-num t4-col-traffic">交通</td>
+          <td class="t4-col-num">合計</td>
         </tr>
       `;
     }
 
     paper.innerHTML = `
       <div class="cal-report-title" style="justify-content:space-between; margin-bottom:12px;">
-        <span style="font-size:1.35rem; font-weight:800;">⏱️ ${rocYear}年${month}月 工時統計表（週工時 ＆ 月工時）</span>
+        <span style="font-size:1.35rem; font-weight:800;">${escapeHtml(icons.total)} ${rocYear}年${month}月 工時統計表（週工時 ＆ 月工時）</span>
         <span style="font-size:0.84rem; font-weight:600; color:#475569;">單位：小時 (hr) ・ 出勤 ${data.monthWorkDays} 天</span>
       </div>
       <table class="t4-table">
@@ -4550,12 +4571,12 @@
           <tr>
             <th class="t4-col-date">日期<br>(星期)</th>
             <th class="t4-col-desc" style="text-align:center;">執勤內容（含場地與班別）</th>
-            <th class="t4-col-num">1.航拍<br>(hr)</th>
-            <th class="t4-col-num">2.教學<br>(hr)</th>
-            <th class="t4-col-num">3.陪考<br>(hr)</th>
-            <th class="t4-col-num">4.其他<br>(hr)</th>
-            <th class="t4-col-num">交通往返<br>(hr)</th>
-            <th class="t4-col-num">單日合計<br>(hr)</th>
+            <th class="t4-col-num">${escapeHtml(icons.aerial)} 航拍<br>(hr)</th>
+            <th class="t4-col-num">${escapeHtml(icons.teaching)} 教學<br>(hr)</th>
+            <th class="t4-col-num">${escapeHtml(icons.exam)} 陪考<br>(hr)</th>
+            <th class="t4-col-num">${escapeHtml(icons.other)} 其他<br>(hr)</th>
+            <th class="t4-col-num t4-col-traffic">${escapeHtml(icons.traffic)} 交通往返<br>(hr)</th>
+            <th class="t4-col-num">${escapeHtml(icons.total)} 單日合計<br>(hr)</th>
           </tr>
         </thead>
         <tbody>
@@ -4568,6 +4589,8 @@
   function exportTable4Excel() {
     const { rocYear, month } = parseYearMonth(currentMonth);
     const data = buildTable4Data(currentMonth);
+    const icons = getCategoryIcons();
+    const t4TrafficBg = (db.settings && db.settings.colors && db.settings.colors.t4TrafficBg) || DEFAULT_COLORS.t4TrafficBg || "#e0f2fe";
 
     let rowsHtml = "";
     data.weekGroups.forEach((wg) => {
@@ -4582,7 +4605,7 @@
             <td style="border:1px solid #444; text-align:center;">${fmtHr(r.teachHr)}</td>
             <td style="border:1px solid #444; text-align:center;">${fmtHr(r.examHr)}</td>
             <td style="border:1px solid #444; text-align:center;">${fmtHr(r.otherHr)}</td>
-            <td style="border:1px solid #444; text-align:center;">${r.trafficHr > 0 ? r.trafficHr.toFixed(1) : "—"}</td>
+            <td style="border:1px solid #444; text-align:center; background:${t4TrafficBg};">${r.trafficHr > 0 ? r.trafficHr.toFixed(1) : "—"}</td>
             <td style="border:1px solid #444; text-align:center; font-weight:bold;">${r.totalHr.toFixed(1)}</td>
           </tr>
         `;
@@ -4594,7 +4617,7 @@
           <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekTeachHr.toFixed(1)}</td>
           <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekExamHr.toFixed(1)}</td>
           <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekOtherHr.toFixed(1)}</td>
-          <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekTrafficHr.toFixed(1)}</td>
+          <td style="border:1px solid #3b82f6; text-align:center; background:${t4TrafficBg};">${wg.weekTrafficHr.toFixed(1)}</td>
           <td style="border:1px solid #3b82f6; text-align:center;">${wg.weekTotalHr.toFixed(1)}</td>
         </tr>
       `;
@@ -4607,8 +4630,17 @@
         <td style="border:2px solid #000; text-align:center;">${data.monthTeachHr.toFixed(1)}</td>
         <td style="border:2px solid #000; text-align:center;">${data.monthExamHr.toFixed(1)}</td>
         <td style="border:2px solid #000; text-align:center;">${data.monthOtherHr.toFixed(1)}</td>
-        <td style="border:2px solid #000; text-align:center;">${data.monthTrafficHr.toFixed(1)}</td>
+        <td style="border:2px solid #000; text-align:center; background:${t4TrafficBg};">${data.monthTrafficHr.toFixed(1)}</td>
         <td style="border:2px solid #000; text-align:center;">${data.monthTotalHr.toFixed(1)}</td>
+      </tr>
+      <tr style="background:#f8fafc; font-weight:bold; font-size:9.5pt; color:#334155;">
+        <td colspan="2" style="border:1px solid #94a3b8; text-align:right; padding:5px;">欄位對照 ➔</td>
+        <td style="border:1px solid #94a3b8; text-align:center;">航拍</td>
+        <td style="border:1px solid #94a3b8; text-align:center;">教學</td>
+        <td style="border:1px solid #94a3b8; text-align:center;">陪考</td>
+        <td style="border:1px solid #94a3b8; text-align:center;">其他</td>
+        <td style="border:1px solid #94a3b8; text-align:center; background:${t4TrafficBg};">交通</td>
+        <td style="border:1px solid #94a3b8; text-align:center;">合計</td>
       </tr>
     `;
 
@@ -4622,12 +4654,12 @@
             <tr style="background:#f1f5f9;">
               <th style="border:2px solid #000; width:105px; padding:8px;">日期(星期)</th>
               <th style="border:2px solid #000; width:340px; padding:8px;">執勤內容（含場地與班別）</th>
-              <th style="border:2px solid #000; width:75px; padding:8px;">1.航拍(hr)</th>
-              <th style="border:2px solid #000; width:75px; padding:8px;">2.教學(hr)</th>
-              <th style="border:2px solid #000; width:75px; padding:8px;">3.陪考(hr)</th>
-              <th style="border:2px solid #000; width:75px; padding:8px;">4.其他(hr)</th>
-              <th style="border:2px solid #000; width:80px; padding:8px;">交通往返(hr)</th>
-              <th style="border:2px solid #000; width:80px; padding:8px;">單日合計(hr)</th>
+              <th style="border:2px solid #000; width:75px; padding:8px;">${escapeHtml(icons.aerial)} 航拍(hr)</th>
+              <th style="border:2px solid #000; width:75px; padding:8px;">${escapeHtml(icons.teaching)} 教學(hr)</th>
+              <th style="border:2px solid #000; width:75px; padding:8px;">${escapeHtml(icons.exam)} 陪考(hr)</th>
+              <th style="border:2px solid #000; width:75px; padding:8px;">${escapeHtml(icons.other)} 其他(hr)</th>
+              <th style="border:2px solid #000; width:85px; padding:8px; background:${t4TrafficBg};">${escapeHtml(icons.traffic)} 交通往返(hr)</th>
+              <th style="border:2px solid #000; width:85px; padding:8px;">${escapeHtml(icons.total)} 單日合計(hr)</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -5255,13 +5287,15 @@
       });
     }
 
-    // 同步五大分類符號輸入框
+    // 同步全部自訂分類與表4符號輸入框
     const catIcons = getCategoryIcons();
     if ($("catIconAerial")) $("catIconAerial").value = catIcons.aerial;
     if ($("catIconTeaching")) $("catIconTeaching").value = catIcons.teaching;
     if ($("catIconExam")) $("catIconExam").value = catIcons.exam;
     if ($("catIconOther")) $("catIconOther").value = catIcons.other;
     if ($("catIconLeave")) $("catIconLeave").value = catIcons.leave;
+    if ($("catIconTraffic")) $("catIconTraffic").value = catIcons.traffic;
+    if ($("catIconTotal")) $("catIconTotal").value = catIcons.total;
   }
 
   function refreshExamLevelDropdownsInForm() {
@@ -5505,13 +5539,15 @@
       showToast("✅ 已套用表3陪考班別顯示格式！");
     });
 
-    // 自訂分類符號：點輸入框自動全選舊符號，方便直接用 iPhone 內建 😀 表情符號鍵盤替換並即時生效！
+    // 自訂分類與表4符號：點輸入框自動全選舊符號，方便直接用 iPhone 內建 😀 表情符號鍵盤替換並即時生效！
     const iconInputMap = {
       aerial: "catIconAerial",
       teaching: "catIconTeaching",
       exam: "catIconExam",
       other: "catIconOther",
-      leave: "catIconLeave"
+      leave: "catIconLeave",
+      traffic: "catIconTraffic",
+      total: "catIconTotal"
     };
     document.querySelectorAll("[data-cat-icon-input]").forEach((inp) => {
       const catKey = inp.dataset.catIconInput;
@@ -5531,6 +5567,7 @@
         applyCategoryIcons();
         renderStatsAndBadges();
         renderRecordsList();
+        renderTable4();
       });
     });
     document.querySelectorAll("[data-icon-picks]").forEach((group) => {
@@ -5546,6 +5583,7 @@
           applyCategoryIcons();
           renderStatsAndBadges();
           renderRecordsList();
+          renderTable4();
           showToast(`🎭 已更新分類符號為 ${btn.dataset.pickIcon}`);
         });
       });
@@ -5558,7 +5596,9 @@
         teaching: $("catIconTeaching").value.trim() || DEFAULT_CATEGORY_ICONS.teaching,
         exam: $("catIconExam").value.trim() || DEFAULT_CATEGORY_ICONS.exam,
         other: $("catIconOther").value.trim() || DEFAULT_CATEGORY_ICONS.other,
-        leave: $("catIconLeave").value.trim() || DEFAULT_CATEGORY_ICONS.leave
+        leave: $("catIconLeave").value.trim() || DEFAULT_CATEGORY_ICONS.leave,
+        traffic: ($("catIconTraffic") && $("catIconTraffic").value.trim()) || DEFAULT_CATEGORY_ICONS.traffic,
+        total: ($("catIconTotal") && $("catIconTotal").value.trim()) || DEFAULT_CATEGORY_ICONS.total
       };
       saveDatabase(db);
       renderAll();
@@ -5840,6 +5880,27 @@
     $("btnExportT2Excel").addEventListener("click", () => exportCalendarExcel(false));
     $("btnExportT3Excel").addEventListener("click", () => exportCalendarExcel(true));
     $("btnExportT4Excel").addEventListener("click", exportTable4Excel);
+    if ($("btnT4QuickEditIcons")) {
+      $("btnT4QuickEditIcons").addEventListener("click", () => {
+        switchTab("settings");
+        setTimeout(() => {
+          const card = $("catIconsCard");
+          if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 80);
+      });
+    }
+    if ($("inputT4TrafficBg")) {
+      const handleT4TrafficColor = (e) => {
+        if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
+        db.settings.colors.t4TrafficBg = e.target.value || DEFAULT_COLORS.t4TrafficBg;
+        saveDatabase(db);
+        applyThemeColors();
+      };
+      $("inputT4TrafficBg").addEventListener("input", handleT4TrafficColor);
+      $("inputT4TrafficBg").addEventListener("change", () => {
+        showToast("🎨 已更新表4「交通往返」整欄底色！");
+      });
+    }
 
     $("btnExportT1Png").addEventListener("click", () => {
       const { rocYear, month } = parseYearMonth(currentMonth);
