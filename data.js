@@ -1,5 +1,5 @@
 /* ==========================================================================
-   無人機工作派遣與休假管制系統 - 資料結構、常用預設庫與範例資料 (data.js)
+   無人機工作派遣與休假管制系統 - 資料結構、自訂配色表頭與範例資料 (data.js)
    ========================================================================== */
 
 const STORAGE_KEY = "drone_dispatch_system_v1";
@@ -11,7 +11,6 @@ const CLASS_TYPES = [
   "1V1eco班"
 ];
 
-// 陪考表3上顯示的班別簡稱對照
 const EXAM_CLASS_SHORT = {
   "團體班": "團課",
   "團體班經濟班": "團經",
@@ -19,7 +18,6 @@ const EXAM_CLASS_SHORT = {
   "1V1eco班": "1v1eco"
 };
 
-// 教學常用固定時段 (對齊表3所有時段，一鍵快選)
 const TEACHING_TIME_SLOTS = [
   { label: "09:00~10:30", start: "09:00", end: "10:30" },
   { label: "10:40~12:10", start: "10:40", end: "12:10" },
@@ -28,15 +26,47 @@ const TEACHING_TIME_SLOTS = [
   { label: "16:00~17:30", start: "16:00", end: "17:30" }
 ];
 
+// 表1 ~ 表3 預設顏色配置 (皆可由使用者自由修改)
+const DEFAULT_COLORS = {
+  t1EtagBg: "#b4c6e7",       // 表1 eTag欄底色
+  t1KmBg: "#c5e0b4",         // 表1 單日公里數欄底色
+  t1TotalText: "#b45309",    // 表1 申請總費用文字色
+  calLeaveBg: "#c6dfb8",     // 表2/表3 休假日綠底
+  calWorkBg: "#f7d0b3",      // 表2/表3 出勤日橘粉底
+  calAerialBg: "#0070c0",    // 表2/表3 航拍色塊底色
+  calAerialText: "#ffffff",  // 表2/表3 航拍文字色
+  calExamBg: "#7030a0",      // 表2/表3 陪考色塊底色
+  calExamText: "#ffffff",    // 表2/表3 陪考文字色
+  t2BlueText: "#3b6ea5",     // 表2 中彰文字色
+  t2NormalText: "#1f2937",   // 表2 一般地區文字色
+  t3TeachBlueBg: "#d9edf7",  // 表3 教學色塊1 (中彰預設)
+  t3TeachYellowBg: "#ffe699",// 表3 教學色塊2 (麻糍埔/虎尾預設)
+  t3TeachPinkBg: "#f4cccc"   // 表3 教學色塊3 (特殊粉紅)
+};
+
+// 表1 ~ 表3 預設欄位與表頭文字 (支援直接點擊修改)
+const DEFAULT_HEADERS = {
+  t1TopTitle: "",            // 表1 上方自訂大標題 (留空則不顯示，填寫則顯示於表格上方)
+  t1ColDate: "{民國年}年",   // 表1 第1欄表頭 (可用 {民國年} 或直接填固定字)
+  t1ColEtag: "eTag\n(9折後)",
+  t1ColKm: "單日\n公里數",
+  t1ColDesc: "說明",
+  t2TitleTemplate: "無人機任務休假日 {西元年}_{民國年}_{月}月",
+  t3TitleTemplate: "無人機任務&采羽取毛 {西元年}_{民國年}_{月}月",
+  monthCustomTitles: {}      // 單月個別自訂標題，例如 { "2026-10": { t1: "...", t2: "...", t3: "..." } }
+};
+
 const DEFAULT_SETTINGS = {
   defaultOrigin: "鹿港",
   defaultCoach: "C. Chen_",
   defaultExamVenue: "弘光科技大學",
-  evKmPerUnit: 6,        // 電車電費公式：每幾公里
-  evPricePerUnit: 5,     // 電車電費公式：乘以幾元
+  evKmPerUnit: 6,
+  evPricePerUnit: 5,
   table2Prefix: "無人機任務休假日",
   table3Prefix: "無人機任務&采羽取毛",
-  monthlyLeaveTarget: 12 // 每月固定休假參考天數
+  monthlyLeaveTarget: 12,
+  colors: { ...DEFAULT_COLORS },
+  headers: JSON.parse(JSON.stringify(DEFAULT_HEADERS))
 };
 
 const DEFAULT_ROUTES = [
@@ -47,12 +77,16 @@ const DEFAULT_ROUTES = [
     table2Label: "中彰",
     table2TextStyle: "blue",
     table3CardColor: "blue",
+    routeMode: "roundtrip", // 'roundtrip' (A↔B) | 'multistop' (A→B→C...)
     origin: "鹿港",
     destination: "彰化鹿港中彰訓練場",
+    stops: [],
     kmOut: 0,
     kmBack: 0,
     kmTotal: 0,
-    driveMinutes: 20,
+    kmNotCounted: true,     // 單程/里程「不計」
+    driveMinutes: 0,
+    timeNotCounted: true,   // 往返時間「不計」
     etag: 0,
     claimKm: false,
     hideBracketKm: true
@@ -64,12 +98,16 @@ const DEFAULT_ROUTES = [
     table2Label: "南屯",
     table2TextStyle: "dark",
     table3CardColor: "yellow",
+    routeMode: "roundtrip",
     origin: "鹿港",
     destination: "台中南屯麻糍埔公園",
+    stops: [],
     kmOut: 30,
     kmBack: 30,
     kmTotal: 60,
+    kmNotCounted: false,
     driveMinutes: 70,
+    timeNotCounted: false,
     etag: 2,
     claimKm: true,
     hideBracketKm: false
@@ -81,13 +119,42 @@ const DEFAULT_ROUTES = [
     table2Label: "陪考",
     table2TextStyle: "white",
     table3CardColor: "purple",
+    routeMode: "roundtrip",
     origin: "鹿港",
     destination: "台中沙鹿弘光陪考",
+    stops: [],
     kmOut: 33,
     kmBack: 33,
     kmTotal: 66,
+    kmNotCounted: false,
     driveMinutes: 70,
+    timeNotCounted: false,
     etag: 0,
+    claimKm: true,
+    hideBracketKm: false
+  },
+  {
+    id: "rt-hg-mzp",
+    name: "弘光陪考轉南屯麻糍埔教學",
+    areaName: "弘光→麻糍埔",
+    table2Label: "南屯",
+    table2TextStyle: "dark",
+    table3CardColor: "yellow",
+    routeMode: "multistop",
+    origin: "鹿港",
+    destination: "台中沙鹿弘光陪考 → 台中南屯麻糍埔公園",
+    stops: [
+      { from: "鹿港", to: "台中沙鹿弘光陪考", km: 33, kmNotCounted: false },
+      { from: "台中沙鹿弘光陪考", to: "台中南屯麻糍埔公園", km: 18, kmNotCounted: false },
+      { from: "台中南屯麻糍埔公園", to: "鹿港", km: 30, kmNotCounted: false }
+    ],
+    kmOut: 33,
+    kmBack: 30,
+    kmTotal: 81,
+    kmNotCounted: false,
+    driveMinutes: 105,
+    timeNotCounted: false,
+    etag: 2,
     claimKm: true,
     hideBracketKm: false
   },
@@ -98,12 +165,16 @@ const DEFAULT_ROUTES = [
     table2Label: "虎尾",
     table2TextStyle: "dark",
     table3CardColor: "yellow",
+    routeMode: "roundtrip",
     origin: "鹿港",
     destination: "雲林虎尾訓練場",
+    stops: [],
     kmOut: 48,
     kmBack: 48,
     kmTotal: 96,
+    kmNotCounted: false,
     driveMinutes: 90,
+    timeNotCounted: false,
     etag: 28,
     claimKm: true,
     hideBracketKm: false
@@ -115,12 +186,16 @@ const DEFAULT_ROUTES = [
     table2Label: "台中",
     table2TextStyle: "white",
     table3CardColor: "blue",
+    routeMode: "roundtrip",
     origin: "鹿港",
     destination: "台中西屯創研26停車場",
+    stops: [],
     kmOut: 33,
     kmBack: 33,
     kmTotal: 66,
+    kmNotCounted: false,
     driveMinutes: 75,
+    timeNotCounted: false,
     etag: 25,
     claimKm: false,
     hideBracketKm: false
@@ -132,12 +207,16 @@ const DEFAULT_ROUTES = [
     table2Label: "台南",
     table2TextStyle: "white",
     table3CardColor: "blue",
+    routeMode: "roundtrip",
     origin: "鹿港",
     destination: "台南六甲工研院南分院附近",
+    stops: [],
     kmOut: 123,
     kmBack: 123,
     kmTotal: 246,
+    kmNotCounted: false,
     driveMinutes: 180,
+    timeNotCounted: false,
     etag: 182,
     claimKm: true,
     hideBracketKm: false
@@ -162,7 +241,6 @@ const DEFAULT_STUDENTS = [
 ];
 
 function createSampleDatabase() {
-  // 115年10月 (2026-10) 休假與節日設定 — 完整對齊上傳圖2與圖3
   const dayMeta = {
     "2026-10-01": { isLeave: true, holidayName: "", leaveNotes: "墨墨 全天\n大漠 全天" },
     "2026-10-05": { isLeave: true, holidayName: "", leaveNotes: "" },
@@ -178,7 +256,6 @@ function createSampleDatabase() {
     "2026-10-26": { isLeave: true, holidayName: "", leaveNotes: "" },
     "2026-10-27": { isLeave: true, holidayName: "", leaveNotes: "" },
     "2026-10-29": { isLeave: true, holidayName: "", leaveNotes: "" },
-    // 115年11月 部分示範休假日
     "2026-11-01": { isLeave: true, holidayName: "", leaveNotes: "固定排休" },
     "2026-11-02": { isLeave: true, holidayName: "", leaveNotes: "" },
     "2026-11-04": { isLeave: true, holidayName: "", leaveNotes: "" },
@@ -190,7 +267,6 @@ function createSampleDatabase() {
     "2026-11-30": { isLeave: true, holidayName: "", leaveNotes: "" }
   };
 
-  // 小工具：快速建立教學任務
   const makeTeach = (id, date, start, end, area, students, hasTraffic, cardColor) => {
     const isZZ = area === "中彰";
     const isHW = area === "虎尾";
@@ -203,15 +279,19 @@ function createSampleDatabase() {
       teachingArea: area,
       table2Region: isZZ ? "中彰" : (isHW ? "虎尾" : "南屯"),
       cardColor: cardColor || (isZZ ? "blue" : "yellow"),
-      studentsList: students, // [{ name, classType, detail }]
+      studentsList: students,
       studentExtraNote: "",
       hasTraffic,
+      routeMode: "roundtrip",
       origin: "鹿港",
       destination: isZZ ? "彰化鹿港中彰訓練場" : (isHW ? "雲林虎尾訓練場" : "台中南屯麻糍埔公園"),
+      stops: [],
       kmOut: isZZ ? 0 : (isHW ? 48 : 30),
       kmBack: isZZ ? 0 : (isHW ? 48 : 30),
       kmTotal: isZZ ? 0 : (isHW ? 96 : 60),
-      driveMinutes: isZZ ? 20 : (isHW ? 90 : 70),
+      kmNotCounted: isZZ,
+      driveMinutes: isZZ ? 0 : (isHW ? 90 : 70),
+      timeNotCounted: isZZ,
       etag: isZZ ? 0 : (isHW ? 28 : 2),
       claimKm: !isZZ,
       hideBracketKm: isZZ,
@@ -220,7 +300,7 @@ function createSampleDatabase() {
   };
 
   const tasks = [
-    // ================= 115年10月 (完整還原表2 & 表3) =================
+    // ================= 115年10月 =================
     makeTeach("t-1002-1", "2026-10-02", "14:40", "16:10", "麻糍埔", [
       { name: "廖建明", classType: "1V1班", detail: "17-11 G2" }
     ], true),
@@ -256,9 +336,11 @@ function createSampleDatabase() {
       showOnTable2: false,
       table2Label: "",
       hasTraffic: false,
+      routeMode: "roundtrip",
       origin: "鹿港",
       destination: "",
-      kmOut: 0, kmBack: 0, kmTotal: 0, driveMinutes: 0, etag: 0,
+      stops: [],
+      kmOut: 0, kmBack: 0, kmTotal: 0, kmNotCounted: true, driveMinutes: 0, timeNotCounted: true, etag: 0,
       claimKm: false, hideBracketKm: false, trafficNote: ""
     },
     {
@@ -274,9 +356,11 @@ function createSampleDatabase() {
         { name: "王藝樺", classType: "團體班", examDetail: "I (姿態)" }
       ],
       hasTraffic: true,
+      routeMode: "roundtrip",
       origin: "鹿港",
       destination: "台中沙鹿弘光陪考",
-      kmOut: 33, kmBack: 33, kmTotal: 66, driveMinutes: 70, etag: 0,
+      stops: [],
+      kmOut: 33, kmBack: 33, kmTotal: 66, kmNotCounted: false, driveMinutes: 70, timeNotCounted: false, etag: 0,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     },
     makeTeach("t-1013-2", "2026-10-13", "13:00", "14:30", "麻糍埔", [
@@ -323,7 +407,8 @@ function createSampleDatabase() {
       showOnTable2: false,
       table2Label: "",
       hasTraffic: false,
-      origin: "鹿港", destination: "", kmOut: 0, kmBack: 0, kmTotal: 0, driveMinutes: 0, etag: 0,
+      routeMode: "roundtrip",
+      origin: "鹿港", destination: "", stops: [], kmOut: 0, kmBack: 0, kmTotal: 0, kmNotCounted: true, driveMinutes: 0, timeNotCounted: true, etag: 0,
       claimKm: false, hideBracketKm: false, trafficNote: ""
     },
     {
@@ -338,9 +423,11 @@ function createSampleDatabase() {
         { name: "涂彥瑋", classType: "1V1班", examDetail: "Ia(姿態)\nG1.2.3" }
       ],
       hasTraffic: true,
+      routeMode: "roundtrip",
       origin: "鹿港",
       destination: "台中沙鹿弘光陪考",
-      kmOut: 33, kmBack: 33, kmTotal: 66, driveMinutes: 70, etag: 0,
+      stops: [],
+      kmOut: 33, kmBack: 33, kmTotal: 66, kmNotCounted: false, driveMinutes: 70, timeNotCounted: false, etag: 0,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     },
     {
@@ -354,9 +441,11 @@ function createSampleDatabase() {
       pilotMain: "獻",
       pilotSub: "C.",
       hasTraffic: true,
+      routeMode: "roundtrip",
       origin: "鹿港",
       destination: "新竹坡頭漁港",
-      kmOut: 115, kmBack: 115, kmTotal: 230, driveMinutes: 170, etag: 145,
+      stops: [],
+      kmOut: 115, kmBack: 115, kmTotal: 230, kmNotCounted: false, driveMinutes: 170, timeNotCounted: false, etag: 145,
       claimKm: true, hideBracketKm: false, trafficNote: "新竹坡頭漁港航拍"
     },
     makeTeach("t-1024-1", "2026-10-24", "10:40", "12:10", "中彰", [
@@ -382,7 +471,8 @@ function createSampleDatabase() {
       showOnTable2: false,
       table2Label: "",
       hasTraffic: false,
-      origin: "鹿港", destination: "", kmOut: 0, kmBack: 0, kmTotal: 0, driveMinutes: 0, etag: 0,
+      routeMode: "roundtrip",
+      origin: "鹿港", destination: "", stops: [], kmOut: 0, kmBack: 0, kmTotal: 0, kmNotCounted: true, driveMinutes: 0, timeNotCounted: true, etag: 0,
       claimKm: false, hideBracketKm: false, trafficNote: ""
     },
     makeTeach("t-1028-1", "2026-10-28", "09:00", "10:30", "麻糍埔", [
@@ -399,7 +489,7 @@ function createSampleDatabase() {
       { name: "汪依靜", classType: "1V1eco班", detail: "8-4" }
     ], true, "pink"),
 
-    // ================= 115年11月 (完整還原表1 每一筆交通與金額：$3219) =================
+    // ================= 115年11月 =================
     {
       id: "t-1103-1",
       date: "2026-11-03",
@@ -407,8 +497,8 @@ function createSampleDatabase() {
       startTime: "09:30", endTime: "",
       examVenue: "弘光科技大學", coachName: "C. Chen_",
       examinees: [{ name: "陳勝隆", classType: "團體班", examDetail: "I (GPS)" }],
-      hasTraffic: true, origin: "鹿港", destination: "台中沙鹿弘光陪考",
-      kmOut: 33, kmBack: 33, kmTotal: 66, driveMinutes: 70, etag: 0,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台中沙鹿弘光陪考", stops: [],
+      kmOut: 33, kmBack: 33, kmTotal: 66, kmNotCounted: false, driveMinutes: 70, timeNotCounted: false, etag: 0,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     },
     {
@@ -418,8 +508,8 @@ function createSampleDatabase() {
       startTime: "09:00", endTime: "16:00",
       projectName: "水湳案測繪航拍", shortLocation: "台中",
       pilotMain: "獻", pilotSub: "C.",
-      hasTraffic: true, origin: "鹿港", destination: "台中西屯創研26停車場",
-      kmOut: 33, kmBack: 33, kmTotal: 66, driveMinutes: 75, etag: 25,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台中西屯創研26停車場", stops: [],
+      kmOut: 33, kmBack: 33, kmTotal: 66, kmNotCounted: false, driveMinutes: 75, timeNotCounted: false, etag: 25,
       claimKm: false, hideBracketKm: false, trafficNote: "水湳案測繪航拍"
     },
     {
@@ -431,8 +521,8 @@ function createSampleDatabase() {
       customFields: [{ label: "地點", value: "彰化火車站、萊爾富彰慶店" }],
       notes: "器材維修交接",
       showOnTable2: true, table2Label: "彰化",
-      hasTraffic: true, origin: "鹿港", destination: "彰化火車站、萊爾富彰慶店",
-      kmOut: 12.5, kmBack: 12.5, kmTotal: 25, driveMinutes: 40, etag: 0,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "彰化火車站、萊爾富彰慶店", stops: [],
+      kmOut: 12.5, kmBack: 12.5, kmTotal: 25, kmNotCounted: false, driveMinutes: 40, timeNotCounted: false, etag: 0,
       claimKm: true, hideBracketKm: false, trafficNote: "佳馨更換六軸鏡頭"
     },
     makeTeach("t-1107-1", "2026-11-07", "10:40", "12:10", "中彰", [
@@ -451,8 +541,8 @@ function createSampleDatabase() {
       startTime: "09:30", endTime: "",
       examVenue: "弘光科技大學", coachName: "C. Chen_",
       examinees: [{ name: "張惠慈", classType: "團體班經濟班", examDetail: "I (GPS)" }],
-      hasTraffic: true, origin: "鹿港", destination: "台中沙鹿弘光陪考",
-      kmOut: 33, kmBack: 33, kmTotal: 66, driveMinutes: 70, etag: 0,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台中沙鹿弘光陪考", stops: [],
+      kmOut: 33, kmBack: 33, kmTotal: 66, kmNotCounted: false, driveMinutes: 70, timeNotCounted: false, etag: 0,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     },
     makeTeach("t-1111-1", "2026-11-11", "10:40", "12:10", "中彰", [
@@ -477,8 +567,8 @@ function createSampleDatabase() {
       startTime: "09:30", endTime: "",
       examVenue: "弘光科技大學", coachName: "C. Chen_",
       examinees: [{ name: "林佑霖", classType: "1V1eco班", examDetail: "I (GPS)" }],
-      hasTraffic: true, origin: "鹿港", destination: "台中沙鹿弘光陪考",
-      kmOut: 33, kmBack: 33, kmTotal: 66, driveMinutes: 70, etag: 0,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台中沙鹿弘光陪考", stops: [],
+      kmOut: 33, kmBack: 33, kmTotal: 66, kmNotCounted: false, driveMinutes: 70, timeNotCounted: false, etag: 0,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     },
     makeTeach("t-1118-1", "2026-11-18", "10:40", "12:10", "中彰", [
@@ -491,8 +581,8 @@ function createSampleDatabase() {
       startTime: "08:30", endTime: "16:30",
       projectName: "台南六甲工研院專案航拍(D1)", shortLocation: "台南",
       pilotMain: "C.", pilotSub: "獻",
-      hasTraffic: true, origin: "鹿港", destination: "台南六甲工研院南分院附近",
-      kmOut: 123, kmBack: 123, kmTotal: 246, driveMinutes: 180, etag: 182,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台南六甲工研院南分院附近", stops: [],
+      kmOut: 123, kmBack: 123, kmTotal: 246, kmNotCounted: false, driveMinutes: 180, timeNotCounted: false, etag: 182,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     },
     {
@@ -502,8 +592,8 @@ function createSampleDatabase() {
       startTime: "08:30", endTime: "16:30",
       projectName: "台南六甲鎮南宮周邊航拍(D2)", shortLocation: "台南",
       pilotMain: "C.", pilotSub: "獻",
-      hasTraffic: true, origin: "鹿港", destination: "台南六甲鎮南宮仙公廟附近",
-      kmOut: 122, kmBack: 122, kmTotal: 244, driveMinutes: 180, etag: 182,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台南六甲鎮南宮仙公廟附近", stops: [],
+      kmOut: 122, kmBack: 122, kmTotal: 244, kmNotCounted: false, driveMinutes: 180, timeNotCounted: false, etag: 182,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     },
     {
@@ -513,8 +603,8 @@ function createSampleDatabase() {
       startTime: "08:30", endTime: "16:30",
       projectName: "台南六甲鎮南宮周邊航拍(D3)", shortLocation: "台南",
       pilotMain: "C.", pilotSub: "獻",
-      hasTraffic: true, origin: "鹿港", destination: "台南六甲鎮南宮仙公廟附近",
-      kmOut: 122, kmBack: 122, kmTotal: 244, driveMinutes: 180, etag: 182,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台南六甲鎮南宮仙公廟附近", stops: [],
+      kmOut: 122, kmBack: 122, kmTotal: 244, kmNotCounted: false, driveMinutes: 180, timeNotCounted: false, etag: 182,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     },
     makeTeach("t-1123-1", "2026-11-23", "10:40", "12:10", "中彰", [
@@ -527,8 +617,8 @@ function createSampleDatabase() {
       startTime: "08:30", endTime: "16:30",
       projectName: "台南六甲廣播電塔航拍(D4)", shortLocation: "台南",
       pilotMain: "C.", pilotSub: "獻",
-      hasTraffic: true, origin: "鹿港", destination: "台南六甲廣播電塔附近",
-      kmOut: 125, kmBack: 125, kmTotal: 250, driveMinutes: 185, etag: 182,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台南六甲廣播電塔附近", stops: [],
+      kmOut: 125, kmBack: 125, kmTotal: 250, kmNotCounted: false, driveMinutes: 185, timeNotCounted: false, etag: 182,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     },
     {
@@ -538,8 +628,8 @@ function createSampleDatabase() {
       startTime: "08:30", endTime: "16:30",
       projectName: "台南六甲廣播電塔航拍(D5)", shortLocation: "台南",
       pilotMain: "C.", pilotSub: "獻",
-      hasTraffic: true, origin: "鹿港", destination: "台南六甲廣播電塔附近",
-      kmOut: 125, kmBack: 125, kmTotal: 250, driveMinutes: 185, etag: 182,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台南六甲廣播電塔附近", stops: [],
+      kmOut: 125, kmBack: 125, kmTotal: 250, kmNotCounted: false, driveMinutes: 185, timeNotCounted: false, etag: 182,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     },
     {
@@ -549,8 +639,8 @@ function createSampleDatabase() {
       startTime: "08:30", endTime: "16:30",
       projectName: "台南六甲曾文街竹林航拍(D6)", shortLocation: "台南",
       pilotMain: "C.", pilotSub: "獻",
-      hasTraffic: true, origin: "鹿港", destination: "台南六甲曾文街附近竹林",
-      kmOut: 126, kmBack: 126, kmTotal: 252, driveMinutes: 185, etag: 182,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台南六甲曾文街附近竹林", stops: [],
+      kmOut: 126, kmBack: 126, kmTotal: 252, kmNotCounted: false, driveMinutes: 185, timeNotCounted: false, etag: 182,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     },
     makeTeach("t-1127-1", "2026-11-27", "10:40", "12:10", "中彰", [
@@ -563,8 +653,8 @@ function createSampleDatabase() {
       startTime: "08:30", endTime: "16:30",
       projectName: "台南六甲曾文街航拍(D7)", shortLocation: "台南",
       pilotMain: "C.", pilotSub: "獻",
-      hasTraffic: true, origin: "鹿港", destination: "台南六甲曾文街某段路旁",
-      kmOut: 125, kmBack: 125, kmTotal: 252, driveMinutes: 185, etag: 182,
+      hasTraffic: true, routeMode: "roundtrip", origin: "鹿港", destination: "台南六甲曾文街某段路旁", stops: [],
+      kmOut: 125, kmBack: 125, kmTotal: 252, kmNotCounted: false, driveMinutes: 185, timeNotCounted: false, etag: 182,
       claimKm: true, hideBracketKm: false, trafficNote: ""
     }
   ];
@@ -585,7 +675,49 @@ function createSampleDatabase() {
     students: JSON.parse(JSON.stringify(DEFAULT_STUDENTS)),
     dayMeta,
     tasks,
-    otherExpenses
+    otherExpenses,
+    // 表1~表3 單格/單列文字與底色自訂覆寫
+    // t1Rows: { "2026-11-05": { etagText, kmText, descText, rowBg } }
+    // t1Footers: { "2026-11": { extraFooterNote: "..." } }
+    // t2Cells: { "2026-10-15": { customText: "...", customBg: "#...", customTextColor: "#..." } }
+    // t3Cells: { "2026-10-15": { customBg: "#...", extraCellText: "..." } }
+    tableOverrides: {
+      t1Rows: {},
+      t1Footers: {},
+      t2Cells: {},
+      t3Cells: {}
+    }
+  };
+}
+
+function normalizeLoadedDb(parsed) {
+  const mergedSettings = {
+    ...DEFAULT_SETTINGS,
+    ...(parsed.settings || {}),
+    colors: { ...DEFAULT_COLORS, ...((parsed.settings && parsed.settings.colors) || {}) },
+    headers: {
+      ...DEFAULT_HEADERS,
+      ...((parsed.settings && parsed.settings.headers) || {}),
+      monthCustomTitles: {
+        ...(((parsed.settings && parsed.settings.headers && parsed.settings.headers.monthCustomTitles)) || {})
+      }
+    }
+  };
+
+  const ov = parsed.tableOverrides || {};
+  return {
+    settings: mergedSettings,
+    routes: Array.isArray(parsed.routes) ? parsed.routes : JSON.parse(JSON.stringify(DEFAULT_ROUTES)),
+    students: Array.isArray(parsed.students) ? parsed.students : JSON.parse(JSON.stringify(DEFAULT_STUDENTS)),
+    dayMeta: parsed.dayMeta || {},
+    tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+    otherExpenses: Array.isArray(parsed.otherExpenses) ? parsed.otherExpenses : [],
+    tableOverrides: {
+      t1Rows: ov.t1Rows || {},
+      t1Footers: ov.t1Footers || {},
+      t2Cells: ov.t2Cells || {},
+      t3Cells: ov.t3Cells || {}
+    }
   };
 }
 
@@ -594,14 +726,7 @@ function loadDatabase() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return {
-        settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
-        routes: Array.isArray(parsed.routes) ? parsed.routes : JSON.parse(JSON.stringify(DEFAULT_ROUTES)),
-        students: Array.isArray(parsed.students) ? parsed.students : JSON.parse(JSON.stringify(DEFAULT_STUDENTS)),
-        dayMeta: parsed.dayMeta || {},
-        tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
-        otherExpenses: Array.isArray(parsed.otherExpenses) ? parsed.otherExpenses : []
-      };
+      return normalizeLoadedDb(parsed);
     }
   } catch (err) {
     console.warn("讀取本機資料失敗，改用預設範例資料：", err);

@@ -27,13 +27,18 @@
   --cat-leave: #65a30d;       /* 休假：草綠 */
   --cat-leave-soft: #ecfccb;
 
-  /* 表1、表2、表3 專屬報表精準色票 */
+  /* 表1、表2、表3 專屬報表精準色票 (可由使用者動態自訂覆寫) */
   --t1-etag-bg: #b4c6e7;
   --t1-km-bg: #c5e0b4;
+  --t1-total-text: #b45309;
   --cal-leave-bg: #c6dfb8;    /* 休假日綠底 */
   --cal-work-bg: #f7d0b3;     /* 出勤日橘粉底 */
   --cal-exam-bg: #7030a0;     /* 陪考紫塊 */
+  --cal-exam-text: #ffffff;
   --cal-aerial-bg: #0070c0;   /* 航拍藍塊 */
+  --cal-aerial-text: #ffffff;
+  --t2-blue-text: #3b6ea5;
+  --t2-normal-text: #1f2937;
   --cal-zz-bg: #d9edf7;       /* 中彰淺藍塊 */
   --cal-zz-text: #2e6da4;     /* 中彰藍字 */
   --cal-mzp-bg: #ffe699;      /* 麻糍埔/虎尾淺黃塊 */
@@ -649,6 +654,170 @@ textarea.form-control {
   border: 1px solid rgba(255, 255, 255, 0.25);
 }
 
+.btn-clear-demo {
+  background: #fbbf24;
+  color: #0f172a;
+  border: 1px solid #f59e0b;
+  font-weight: 800;
+}
+
+.btn-clear-demo:hover,
+.btn-clear-demo:active {
+  background: #f59e0b;
+}
+
+/* 標籤右側附帶「不計」勾選器 */
+.label-with-opt {
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.not-counted-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #0f62fe;
+  cursor: pointer;
+  user-select: none;
+}
+
+.not-counted-toggle input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+.form-control:disabled {
+  background: #e2e8f0;
+  color: #64748b;
+  cursor: not-allowed;
+}
+
+/* 路線模式切換 (一般往返 A↔B vs 多點連續 A→B→C) */
+.route-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #e2e8f0;
+  padding: 3px;
+  border-radius: 8px;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.rmode-btn {
+  border: none;
+  background: transparent;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 0.81rem;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.rmode-btn.active {
+  background: #ffffff;
+  color: var(--primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.multistop-leg-row {
+  background: #ffffff;
+  border: 1px solid #dbe3ee;
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 7px;
+}
+
+.multistop-leg-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1.2fr 95px auto auto;
+  gap: 6px;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .multistop-leg-grid {
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .multistop-leg-km-wrap {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+/* 可點擊編輯之報表標題與表格列互動提示 */
+.editable-report-header {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 2px 6px;
+  margin-left: -6px;
+  transition: background 0.15s;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editable-report-header:hover {
+  background: #eff6ff;
+}
+
+.edit-hint-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f62fe;
+  background: #e8f0fe;
+  border: 1px solid #bfdbfe;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.t1-table tbody tr.t1-clickable-row {
+  cursor: pointer;
+  transition: filter 0.12s;
+}
+
+.t1-table tbody tr.t1-clickable-row:hover td {
+  filter: brightness(0.96);
+}
+
+/* 顏色設定網格 */
+.color-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.color-item-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: #f8fafc;
+  font-size: 0.83rem;
+  font-weight: 700;
+}
+
+.color-item-box input[type="color"] {
+  width: 38px;
+  height: 30px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 1px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
 .checkbox-inline {
   display: inline-flex;
   align-items: center;
@@ -991,7 +1160,7 @@ textarea.form-control {
   margin-top: 8px;
   font-size: 1.16rem;
   font-weight: 900;
-  color: #b45309;
+  color: var(--t1-total-text);
 }
 
 /* ==========================================================================
@@ -1062,8 +1231,8 @@ textarea.form-control {
 .t2-cell-leave { background-color: var(--cal-leave-bg); }
 .t2-cell-work { background-color: var(--cal-work-bg); }
 .t2-cell-blank { background-color: #ffffff; }
-.t2-cell-aerial-full { background-color: var(--cal-aerial-bg); color: #ffffff; }
-.t2-cell-exam-full { background-color: var(--cal-exam-bg); color: #ffffff; }
+.t2-cell-aerial-full { background-color: var(--cal-aerial-bg); color: var(--cal-aerial-text); }
+.t2-cell-exam-full { background-color: var(--cal-exam-bg); color: var(--cal-exam-text); }
 
 .t2-cell-inner {
   display: flex;
@@ -1088,8 +1257,8 @@ textarea.form-control {
   line-height: 1.25;
 }
 
-.t2-block-band.purple { background-color: var(--cal-exam-bg); color: #ffffff; }
-.t2-block-band.blue { background-color: var(--cal-aerial-bg); color: #ffffff; }
+.t2-block-band.purple { background-color: var(--cal-exam-bg); color: var(--cal-exam-text); }
+.t2-block-band.blue { background-color: var(--cal-aerial-bg); color: var(--cal-aerial-text); }
 
 .t2-regions-stack {
   display: flex;
@@ -1105,10 +1274,10 @@ textarea.form-control {
   font-size: 1.4rem;
   font-weight: 600;
   line-height: 1.25;
-  color: #1f2937;
+  color: var(--t2-normal-text);
 }
 
-.t2-region-text.blue-text { color: #3b6ea5; }
+.t2-region-text.blue-text { color: var(--t2-blue-text); }
 .t2-region-text.white-text { color: #ffffff; }
 
 /* ==========================================================================
@@ -1228,14 +1397,14 @@ textarea.form-control {
 
 .t3-event-exam {
   background-color: var(--cal-exam-bg);
-  color: #ffffff;
+  color: var(--cal-exam-text);
   text-align: center;
   padding: 6px 5px;
 }
 
 .t3-event-aerial {
   background-color: var(--cal-aerial-bg);
-  color: #ffffff;
+  color: var(--cal-aerial-text);
   text-align: center;
   padding: 10px 6px;
 }

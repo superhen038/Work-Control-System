@@ -5,7 +5,7 @@
    2. 戶外飛場無訊號時，自動由快取載入完整介面離線操作。
    ========================================================================== */
 
-const CACHE_NAME = "drone-dispatch-pwa-v3";
+const CACHE_NAME = "drone-dispatch-pwa-v4";
 const ASSETS = [
   "./",
   "./index.html",

@@ -19,14 +19,14 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 (由主畫面開啟後會自動隱藏) -->
+  <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
   <div class="ios-install-banner" id="iosInstallBanner">
     <div class="ios-install-inner">
       <div>
         <strong>📲 加到 iPhone 主畫面教學：</strong>
         點選 Safari 底部「<strong>分享 ⬆️</strong>」➔ 往下滑點選「<strong>加入主畫面 ➕</strong>」➔ 點右上角「<strong>新增</strong>」，即可像原生 App 全螢幕操作！
         <span style="display:block; font-size:0.78rem; color:#3b82f6; margin-top:2px;">
-          💡 提醒：建議先「加入主畫面」後再從桌面圖示打開登錄資料（Safari 與桌面圖示的儲存空間各自獨立，亦可用「備份/匯入」轉移）。
+          💡 提醒：建議先「加入主畫面」後再從桌面圖示打開登錄資料（亦可用「備份/匯入」轉移資料）。
         </span>
       </div>
       <button type="button" class="btn btn-sm btn-secondary" id="btnDismissIosBanner" style="padding:3px 8px;">✕</button>
@@ -46,10 +46,11 @@
         </div>
       </div>
 
-      <!-- 快捷範例切換與備份操作 -->
+      <!-- 快捷範例切換、一鍵清除範例與備份操作 -->
       <div class="header-actions">
         <button type="button" class="btn btn-sm btn-ghost-light" id="btnJumpOct" title="檢視115年10月(表2/表3範例)">10月範例</button>
         <button type="button" class="btn btn-sm btn-ghost-light" id="btnJumpNov" title="檢視115年11月(表1範例)">11月範例</button>
+        <button type="button" class="btn btn-sm btn-clear-demo" id="btnQuickClearDemo" title="一鍵清除範例資料，開始正式輸入">🧹 清除範例</button>
         <button type="button" class="btn btn-sm btn-ghost-light" id="btnQuickExportBackup">💾 備份</button>
         <button type="button" class="btn btn-sm btn-ghost-light" id="btnQuickImportBackup">📂 匯入</button>
         <input type="file" id="fileImportBackup" accept=".json,application/json" style="display:none;" />
@@ -110,8 +111,9 @@
     </button>
   </nav>
 
-  <!-- 學員自動完成選單 -->
+  <!-- 自動完成選單 -->
   <datalist id="studentDatalist"></datalist>
+  <datalist id="placeDatalist"></datalist>
 
   <main class="main-container">
     <!-- =====================================================================
@@ -121,7 +123,7 @@
       <!-- 當月即時統計卡 -->
       <div class="stats-row" id="workbenchStats"></div>
 
-      <!-- 手機版專屬分段切換：免去上下長距離滑動 -->
+      <!-- 手機版專屬分段切換 -->
       <div class="mobile-workbench-segment" id="mobileWorkbenchSegment">
         <button type="button" class="seg-btn active" data-wb-view="form" id="segBtnForm">➕ 新增 / 編輯登錄</button>
         <button type="button" class="seg-btn" data-wb-view="list" id="segBtnList">📋 已登錄明細 (0筆)</button>
@@ -159,7 +161,8 @@
             </button>
           </div>
 
-          <form id="dispatchForm">
+          <!-- 阻擋 Enter 自動送出：必須明確點擊下方「確定新增登錄」按鈕才會新增 -->
+          <form id="dispatchForm" onsubmit="return false;">
             <input type="hidden" id="editTaskId" value="" />
 
             <!-- 日期與時間區塊 -->
@@ -175,23 +178,22 @@
                 </div>
                 <div class="form-group" id="wrapStartTime">
                   <label for="inputStartTime">開始時間</label>
-                  <input type="time" id="inputStartTime" class="form-control" value="10:40" />
+                  <input type="time" id="inputStartTime" class="form-control" value="" />
                 </div>
                 <div class="form-group" id="wrapEndTime">
                   <label for="inputEndTime">結束時間 (選填)</label>
-                  <input type="time" id="inputEndTime" class="form-control" value="12:10" />
+                  <input type="time" id="inputEndTime" class="form-control" value="" />
                 </div>
               </div>
-              <!-- 常用時段一鍵點選 -->
               <div class="quick-chips" id="timeQuickChips"></div>
             </div>
 
-            <!-- 1. 航拍類專屬欄位 -->
+            <!-- 1. 航拍類專屬欄位 (案名改為可按 Enter 換下一行的多行輸入框！) -->
             <div class="form-section" id="secAerial" style="display:none;">
               <div class="form-section-title">🚁 航拍任務資訊</div>
               <div class="form-group">
-                <label for="aerialProjectName">案名 *</label>
-                <input type="text" id="aerialProjectName" class="form-control" placeholder="例如：新竹坡頭漁港航拍、水湳案測繪航拍" />
+                <label for="aerialProjectName">案名 / 任務內容 *（可按 Enter 換下一行輸入多行資訊）</label>
+                <textarea id="aerialProjectName" class="form-control" rows="3" placeholder="例如：新竹坡頭漁港航拍&#10;(按 Enter 可換下一行補充地點或任務細節，填完請按最下方「確定新增登錄」)"></textarea>
               </div>
               <div class="form-row-3">
                 <div class="form-group">
@@ -217,7 +219,7 @@
               <div class="form-row-3">
                 <div class="form-group">
                   <label for="teachingAreaInput">教學區域 / 場地 *</label>
-                  <input type="text" id="teachingAreaInput" class="form-control" list="areaDatalist" placeholder="如：中彰、麻糍埔、虎尾" value="中彰" />
+                  <input type="text" id="teachingAreaInput" class="form-control" list="areaDatalist" placeholder="如：中彰、麻糍埔、虎尾" value="" />
                   <datalist id="areaDatalist">
                     <option value="中彰"></option>
                     <option value="麻糍埔"></option>
@@ -226,24 +228,19 @@
                 </div>
                 <div class="form-group">
                   <label for="teachingTable2Region">表2簡曆顯示</label>
-                  <input type="text" id="teachingTable2Region" class="form-control" placeholder="如：中彰、南屯" value="中彰" />
+                  <input type="text" id="teachingTable2Region" class="form-control" placeholder="如：中彰、南屯" value="" />
                 </div>
                 <div class="form-group">
                   <label for="teachingCardColor">表3色塊底色</label>
                   <select id="teachingCardColor" class="form-control">
-                    <option value="blue">淺藍底 (中彰)</option>
-                    <option value="yellow">暖黃底 (麻糍埔/虎尾)</option>
-                    <option value="pink">粉紅底 (特殊標記)</option>
+                    <option value="blue">色塊1 (中彰預設藍)</option>
+                    <option value="yellow">色塊2 (麻糍埔預設黃)</option>
+                    <option value="pink">色塊3 (特殊粉紅)</option>
                   </select>
                 </div>
               </div>
 
-              <!-- 場地快選按鈕 -->
-              <div class="quick-chips" style="margin-bottom:12px;">
-                <button type="button" class="chip-btn" data-teach-area="中彰">🛩️ 中彰</button>
-                <button type="button" class="chip-btn" data-teach-area="麻糍埔">🌳 麻糍埔 (60km/eTag 2)</button>
-                <button type="button" class="chip-btn" data-teach-area="虎尾">🌾 虎尾 (96km)</button>
-              </div>
+              <div class="quick-chips" style="margin-bottom:12px;" id="teachAreaQuickChips"></div>
 
               <div class="form-group">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
@@ -254,7 +251,7 @@
               </div>
 
               <div class="form-group" style="margin-top:10px;">
-                <label for="teachingExtraNote">學員詳細資料 / 補充備註（可自由鍵入）</label>
+                <label for="teachingExtraNote">學員詳細資料 / 補充備註（可按 Enter 換行自由鍵入）</label>
                 <textarea id="teachingExtraNote" class="form-control" rows="2" placeholder="可輸入學員電話、考照目標、學習狀況等詳細資料..."></textarea>
                 <label class="checkbox-inline" style="margin-top:6px;">
                   <input type="checkbox" id="chkSaveStudentToDir" checked />
@@ -269,11 +266,11 @@
               <div class="form-row">
                 <div class="form-group">
                   <label for="examVenue">考場地點</label>
-                  <input type="text" id="examVenue" class="form-control" value="弘光科技大學" />
+                  <input type="text" id="examVenue" class="form-control" value="" placeholder="如：弘光科技大學" />
                 </div>
                 <div class="form-group">
                   <label for="examCoach">陪考教練標記</label>
-                  <input type="text" id="examCoach" class="form-control" value="C. Chen_" />
+                  <input type="text" id="examCoach" class="form-control" value="" placeholder="如：C. Chen_" />
                 </div>
               </div>
               <div class="form-group">
@@ -289,8 +286,8 @@
             <div class="form-section" id="secOther" style="display:none;">
               <div class="form-section-title">📋 其他工作 / 會議 / 維修事項</div>
               <div class="form-group">
-                <label for="otherTitle">項目名稱 / 事由 *</label>
-                <input type="text" id="otherTitle" class="form-control" placeholder="如：追蹤進度會議、佳馨更換六軸鏡頭" />
+                <label for="otherTitle">項目名稱 / 事由 *（可按 Enter 換行）</label>
+                <textarea id="otherTitle" class="form-control" rows="2" placeholder="如：追蹤進度會議、佳馨更換六軸鏡頭"></textarea>
               </div>
               <div class="form-group">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:8px;">
@@ -318,7 +315,7 @@
               <div class="form-group">
                 <label class="checkbox-inline" style="font-size:0.93rem;">
                   <input type="checkbox" id="chkIsLeave" checked />
-                  <strong>將此日設為「休假日」（表2、表3顯示綠底）</strong>
+                  <strong>將此日設為「休假日」（表2、表3顯示休假底色）</strong>
                 </label>
               </div>
               <div class="form-group">
@@ -326,11 +323,10 @@
                 <input type="text" id="leaveHolidayName" class="form-control" placeholder="如：雙十節、光復節" />
               </div>
               <div class="form-group">
-                <label for="leaveMemo">休假備註 / 個人與家庭記事（可多行）</label>
+                <label for="leaveMemo">休假備註 / 個人與家庭記事（可按 Enter 多行輸入）</label>
                 <textarea id="leaveMemo" class="form-control" rows="3" placeholder="例如：&#10;9:00開戶&#10;墨墨 全天"></textarea>
               </div>
 
-              <!-- 每月固定休假批次排休小幫手 -->
               <div style="margin-top:14px; padding-top:12px; border-top:1px dashed #cbd5e1;">
                 <div style="font-size:0.84rem; font-weight:700; color:#365314; margin-bottom:8px;">
                   ⚡ 本月固定休假快速批次設定
@@ -350,12 +346,12 @@
               </div>
             </div>
 
-            <!-- 共通交通資料區塊 (類別 1~4 顯示) -->
+            <!-- 共通交通資料區塊 (支援一般往返 A↔B 與 多點連續路線 A→B→C... 及「不計」選項) -->
             <div class="form-section" id="secTraffic">
               <div class="form-section-title">
                 <label class="checkbox-inline" style="font-size:0.88rem;">
                   <input type="checkbox" id="chkHasTraffic" checked />
-                  <span>🚗 開車往返公里數、時間與表1交通費</span>
+                  <span>🚗 開車路線、公里數、時間與表1交通費</span>
                 </label>
               </div>
 
@@ -365,41 +361,78 @@
                 <!-- 常用路線一鍵快選 -->
                 <div class="quick-chips" id="routeQuickChips" style="margin-bottom:10px;"></div>
 
-                <div class="form-row">
-                  <div class="form-group">
-                    <label for="trafficOrigin">起返點</label>
-                    <input type="text" id="trafficOrigin" class="form-control" value="鹿港" />
+                <!-- 路線模式切換：一般往返 vs 多點連續行程 (A→B→C) -->
+                <div class="route-mode-switch" id="trafficRouteModeSwitch">
+                  <button type="button" class="rmode-btn active" data-rmode="roundtrip">🔄 一般往返 (A ↔ B)</button>
+                  <button type="button" class="rmode-btn" data-rmode="multistop">⛓️ 多點連續行程 (A → B → C...)</button>
+                </div>
+
+                <!-- 模式 A：一般單點往返 -->
+                <div id="trafficRoundtripBox">
+                  <div class="form-row">
+                    <div class="form-group">
+                      <label for="trafficOrigin">起返點 (A)</label>
+                      <input type="text" id="trafficOrigin" class="form-control" list="placeDatalist" placeholder="如：鹿港" />
+                    </div>
+                    <div class="form-group">
+                      <label for="trafficDest">往返目的地 (B)</label>
+                      <input type="text" id="trafficDest" class="form-control" list="placeDatalist" placeholder="如：台中南屯麻糍埔公園" />
+                    </div>
                   </div>
-                  <div class="form-group">
-                    <label for="trafficDest">往返目的地</label>
-                    <input type="text" id="trafficDest" class="form-control" placeholder="如：台中南屯麻糍埔公園" />
+
+                  <div class="form-row-3">
+                    <div class="form-group">
+                      <label class="label-with-opt" for="trafficKmOut">
+                        <span>去程 (km)</span>
+                        <label class="not-counted-toggle" title="勾選後里程設為不計">
+                          <input type="checkbox" id="chkTrafficKmNotCounted" /> 不計
+                        </label>
+                      </label>
+                      <input type="number" inputmode="decimal" step="0.1" min="0" id="trafficKmOut" class="form-control" value="" placeholder="0" />
+                    </div>
+                    <div class="form-group">
+                      <label for="trafficKmBack">回程 (km)</label>
+                      <input type="number" inputmode="decimal" step="0.1" min="0" id="trafficKmBack" class="form-control" value="" placeholder="0" />
+                    </div>
+                    <div class="form-group">
+                      <label for="trafficKmTotal">往返總公里數</label>
+                      <input type="number" inputmode="decimal" step="0.1" min="0" id="trafficKmTotal" class="form-control" value="" placeholder="0" />
+                    </div>
                   </div>
                 </div>
 
-                <div class="form-row-3">
-                  <div class="form-group">
-                    <label for="trafficKmOut">去程 (km)</label>
-                    <input type="number" inputmode="decimal" step="0.1" min="0" id="trafficKmOut" class="form-control" value="0" />
+                <!-- 模式 B：多點連續行程 (A → B → C → ...) -->
+                <div id="trafficMultistopBox" style="display:none; margin-bottom:10px;">
+                  <div style="font-size:0.79rem; color:var(--text-muted); margin-bottom:6px;">
+                    💡 適用「航拍/陪考完直接去教學」等連續移動（如：鹿港 → 沙鹿弘光 → 南屯麻糍埔 → 鹿港）：
                   </div>
-                  <div class="form-group">
-                    <label for="trafficKmBack">回程 (km)</label>
-                    <input type="number" inputmode="decimal" step="0.1" min="0" id="trafficKmBack" class="form-control" value="0" />
+                  <div id="trafficStopsContainer"></div>
+                  <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">
+                    <button type="button" class="btn btn-sm btn-secondary" id="btnAddTrafficStop">+ 新增下一段 (B→C)</button>
+                    <button type="button" class="btn btn-sm btn-secondary" id="btnAddReturnOriginStop">↩ 補上返程回起點</button>
                   </div>
-                  <div class="form-group">
-                    <label for="trafficKmTotal">往返總公里數</label>
-                    <input type="number" inputmode="decimal" step="0.1" min="0" id="trafficKmTotal" class="form-control" value="0" />
+                  <div class="quick-chips" id="multistopAppendChips" style="margin-top:8px;"></div>
+                  <div class="form-group" style="margin-top:8px;">
+                    <label for="trafficMultiKmTotal">多段合計總公里數 (可微調)</label>
+                    <input type="number" inputmode="decimal" step="0.1" min="0" id="trafficMultiKmTotal" class="form-control" value="0" />
                   </div>
                 </div>
 
+                <!-- 開車時間 (含不計)、eTag、附加說明 -->
                 <div class="form-row-3">
                   <div class="form-group">
-                    <label for="trafficDriveMin">往返時間(分)</label>
-                    <input type="number" inputmode="numeric" step="1" min="0" id="trafficDriveMin" class="form-control" value="20" />
-                    <div id="driveTimeHuman" style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">約 20 分鐘</div>
+                    <label class="label-with-opt" for="trafficDriveMin">
+                      <span>往返時間(分)</span>
+                      <label class="not-counted-toggle">
+                        <input type="checkbox" id="chkTrafficTimeNotCounted" /> 不計
+                      </label>
+                    </label>
+                    <input type="number" inputmode="numeric" step="1" min="0" id="trafficDriveMin" class="form-control" value="" placeholder="分鐘" />
+                    <div id="driveTimeHuman" style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">未填 / 0 分鐘</div>
                   </div>
                   <div class="form-group">
                     <label for="trafficEtag">eTag (9折後)</label>
-                    <input type="number" inputmode="numeric" step="1" min="0" id="trafficEtag" class="form-control" value="0" />
+                    <input type="number" inputmode="numeric" step="1" min="0" id="trafficEtag" class="form-control" value="" placeholder="0" />
                   </div>
                   <div class="form-group">
                     <label for="trafficNote">表1附加說明</label>
@@ -410,21 +443,39 @@
                 <div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">
                   <label class="checkbox-inline">
                     <input type="checkbox" id="chkClaimKm" checked />
-                    <span>計入表1「單日公里數」補助欄（未勾選顯示 —）</span>
+                    <span>計入表1「單日公里數」補助欄（未勾選或里程不計時顯示 —）</span>
                   </label>
                   <label class="checkbox-inline">
                     <input type="checkbox" id="chkHideBracketKm" />
-                    <span>路線括號顯示 (...)（如中彰短程）</span>
+                    <span>路線括號顯示 (...)（不顯示括號內公里數）</span>
                   </label>
                 </div>
               </div>
             </div>
 
+            <!-- 單筆自訂表3色塊顏色 (選填) -->
+            <div class="form-section" id="secCustomTaskStyle" style="padding:10px 13px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="chkUseCustomTaskColor" />
+                  <span>🎨 自訂此筆任務在表2/表3的專屬底色</span>
+                </label>
+                <div id="customTaskColorWrap" style="display:none; align-items:center; gap:8px;">
+                  <input type="color" id="inputCustomTaskBg" value="#0284c7" style="width:36px; height:28px; border:1px solid #cbd5e1; border-radius:4px;" />
+                  <select id="inputCustomTaskFg" class="form-control" style="width:auto; min-height:32px; padding:3px 8px; font-size:0.82rem;">
+                    <option value="#ffffff">白字</option>
+                    <option value="#111827">黑字</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
             <div style="display:flex; gap:10px; margin-top:14px;">
-              <button type="submit" class="btn btn-primary" style="flex:1; padding:12px; font-size:1rem;" id="btnSubmitForm">
-                ✅ 儲存登錄
+              <!-- 明確為 type="button"，絕不因按 Enter 誤觸自動新增！ -->
+              <button type="button" class="btn btn-primary" style="flex:1; padding:12px; font-size:1rem;" id="btnSubmitForm">
+                ✅ 確定新增登錄
               </button>
-              <button type="button" class="btn btn-secondary" id="btnClearForm">清空</button>
+              <button type="button" class="btn btn-secondary" id="btnClearForm">清空欄位</button>
             </div>
           </form>
         </div>
@@ -465,18 +516,20 @@
         <div>
           <strong>🚗 表1：交通補助與代墊費用彙整表</strong>
           <div style="font-size:0.79rem; color:var(--text-muted);">
-            iPhone 點「分享圖片 / 存相簿」可直接傳送至 LINE 或儲存到手機相簿。
+            💡 點擊「表頭」或表格內「任一列」即可直接自訂修改文字與顏色！
           </div>
         </div>
         <div class="report-toolbar-actions">
           <div class="mobile-zoom-toggle" data-zoom-group="t1">
             <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
-            <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸滑動</button>
+            <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
           </div>
-          <button type="button" class="btn btn-sm btn-secondary" id="btnToggleExpenseBox">➕ 其他費用(運費/維修)</button>
-          <button type="button" class="btn btn-sm btn-primary" id="btnExportT1Png">📤 分享圖片 / 存相簿</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-open-header-edit="t1">✏️ 修改表頭</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-open-color-modal="t1">🎨 自訂顏色</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="btnToggleExpenseBox">➕ 其他費用</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnExportT1Png">📤 分享圖片/存相簿</button>
           <button type="button" class="btn btn-sm btn-success" id="btnExportT1Excel">📊 Excel</button>
-          <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印/PDF</button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印</button>
         </div>
       </div>
 
@@ -519,22 +572,24 @@
           <div class="legend-bar">
             <strong>📅 表2：</strong>
             <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-leave-bg);"></span>休假</span>
-            <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-work-bg);"></span>教學</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-work-bg);"></span>出勤</span>
             <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-exam-bg);"></span>陪考</span>
             <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-aerial-bg);"></span>航拍</span>
           </div>
           <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
-            💡 點擊月曆上的日期格，可一鍵切換「綠底休假日」！
+            💡 點擊上方「表頭標題」可改表頭；點擊月曆「任一日期格」可切換休假或自訂該格文字與底色！
           </div>
         </div>
         <div class="report-toolbar-actions">
           <div class="mobile-zoom-toggle" data-zoom-group="t2">
             <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
-            <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸滑動</button>
+            <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
           </div>
-          <button type="button" class="btn btn-sm btn-primary" id="btnExportT2Png">📤 分享圖片 / 存相簿</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-open-header-edit="t2">✏️ 修改表頭</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-open-color-modal="t2">🎨 自訂顏色</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnExportT2Png">📤 分享圖片/存相簿</button>
           <button type="button" class="btn btn-sm btn-success" id="btnExportT2Excel">📊 Excel</button>
-          <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印/PDF</button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印</button>
         </div>
       </div>
 
@@ -551,24 +606,26 @@
         <div>
           <div class="legend-bar">
             <strong>🗓️ 表3：</strong>
-            <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-zz-bg);"></span>中彰</span>
-            <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-mzp-bg);"></span>麻糍埔/虎尾</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-zz-bg);"></span>教學1</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-mzp-bg);"></span>教學2</span>
             <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-exam-bg);"></span>陪考</span>
             <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-aerial-bg);"></span>航拍</span>
             <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-leave-bg);"></span>休假</span>
           </div>
           <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
-            💡 點擊任一「任務色塊」可直接編輯；點「日期數字」可快速新增當日任務！
+            💡 點擊「表頭標題」可改表頭；點「任務色塊」可編輯內容與顏色；點「日期列」可自訂該格內容、底色或新增任務！
           </div>
         </div>
         <div class="report-toolbar-actions">
           <div class="mobile-zoom-toggle" data-zoom-group="t3">
             <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
-            <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸滑動</button>
+            <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
           </div>
-          <button type="button" class="btn btn-sm btn-primary" id="btnExportT3Png">📤 分享圖片 / 存相簿</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-open-header-edit="t3">✏️ 修改表頭</button>
+          <button type="button" class="btn btn-sm btn-secondary" data-open-color-modal="t3">🎨 自訂顏色</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnExportT3Png">📤 分享圖片/存相簿</button>
           <button type="button" class="btn btn-sm btn-success" id="btnExportT3Excel">📊 Excel</button>
-          <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印/PDF</button>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印</button>
         </div>
       </div>
 
@@ -585,7 +642,8 @@
         <!-- 1. 補助公式與報表參數 -->
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">⚙️ 交通補助公式與報表標題設定</h2>
+            <h2 class="card-title">⚙️ 交通補助公式與報表設定</h2>
+            <button type="button" class="btn btn-sm btn-secondary" data-open-color-modal="all">🎨 自訂三表顏色</button>
           </div>
           <form id="settingsForm">
             <div class="form-row">
@@ -618,74 +676,113 @@
                 <input type="number" inputmode="decimal" step="0.1" min="0" id="setEvPrice" class="form-control" />
               </div>
             </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label for="setT2Prefix">表2月曆標題前綴</label>
-                <input type="text" id="setT2Prefix" class="form-control" />
-              </div>
-              <div class="form-group">
-                <label for="setT3Prefix">表3月曆標題前綴</label>
-                <input type="text" id="setT3Prefix" class="form-control" />
-              </div>
+            <div class="form-group">
+              <label for="setT2Template">表2月曆預設表頭格式（可用 {西元年} {民國年} {月}，或直接填固定字）</label>
+              <input type="text" id="setT2Template" class="form-control" />
             </div>
-            <button type="submit" class="btn btn-primary" style="margin-top:8px; width:100%;">💾 儲存參數設定</button>
+            <div class="form-group">
+              <label for="setT3Template">表3月曆預設表頭格式（可用 {西元年} {民國年} {月}，或直接填固定字）</label>
+              <input type="text" id="setT3Template" class="form-control" />
+            </div>
+            <button type="submit" class="btn btn-primary" style="margin-top:8px; width:100%;">💾 儲存參數與表頭設定</button>
           </form>
 
           <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border-light);">
-            <h3 style="font-size:0.93rem; margin:0 0 10px 0;">🗄️ 資料備份、同步與範例管理</h3>
+            <h3 style="font-size:0.93rem; margin:0 0 10px 0;">🗄️ 資料備份、同步與一鍵清除範例</h3>
             <div style="display:flex; flex-direction:column; gap:8px;">
               <button type="button" class="btn btn-secondary btn-sm" id="btnSettingsBackup">💾 匯出 / 分享系統備份檔 (.json)</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btnReloadDemoData">🔄 還原 115年10~11月 完整範例資料</button>
-              <button type="button" class="btn btn-danger btn-sm" id="btnClearAllTasks">🗑️ 清空範例任務 (保留路線與設定，開始正式使用)</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btnOpenClearDemoFromSettings">🧹 一鍵清除範例資料 (開始正式登錄新資料)</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnReloadDemoData">🔄 重新載入 115年10~11月 範例資料</button>
             </div>
           </div>
         </div>
 
-        <!-- 2. 常用路線與教學場地庫 -->
-        <div class="card">
+        <!-- 2. 常用路線與教學場地庫 (支援「不計」選項、多點連續路線 A→B→C 與編輯功能) -->
+        <div class="card" id="routePresetCard">
           <div class="card-header">
-            <h2 class="card-title">🛣️ 常用路線與場地預設庫</h2>
+            <h2 class="card-title" id="routeFormCardTitle">🛣️ 常用路線與場地預設庫</h2>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnCancelEditRoute" style="display:none;">↩ 取消編輯</button>
           </div>
           <p style="font-size:0.81rem; color:var(--text-muted); margin-top:0;">
-            設定好常用地點的單程公里數、開車時間與 eTag 後，手機上點一下就能自動帶入！
+            支援單點往返（A↔B）與多點連續行程（A→B→C...），若里程或時間不固定可勾選「<strong>不計</strong>」。
           </p>
           <div class="form-section">
+            <input type="hidden" id="editRouteId" value="" />
             <div class="form-row">
               <div class="form-group">
-                <label>場地簡稱 *</label>
-                <input type="text" id="newRtArea" class="form-control" placeholder="如：麻糍埔" />
+                <label>路線 / 場地簡稱 *</label>
+                <input type="text" id="newRtArea" class="form-control" placeholder="如：麻糍埔 或 弘光→麻糍埔" />
               </div>
               <div class="form-group">
                 <label>表2顯示名稱</label>
                 <input type="text" id="newRtT2" class="form-control" placeholder="如：南屯" />
               </div>
             </div>
-            <div class="form-group">
-              <label>往返目的地全稱 *</label>
-              <input type="text" id="newRtDest" class="form-control" placeholder="如：台中南屯麻糍埔公園" />
+
+            <!-- 預設路線模式切換 -->
+            <div class="route-mode-switch" id="presetRouteModeSwitch">
+              <button type="button" class="rmode-btn active" data-prmode="roundtrip">🔄 一般往返 (A ↔ B)</button>
+              <button type="button" class="rmode-btn" data-prmode="multistop">⛓️ 多點連續 (A → B → C...)</button>
             </div>
-            <div class="form-row-3">
-              <div class="form-group">
-                <label>單程 (km)</label>
-                <input type="number" inputmode="decimal" step="0.1" id="newRtKmOne" class="form-control" value="30" />
+
+            <!-- 預設路線：一般往返 -->
+            <div id="presetRoundtripBox">
+              <div class="form-row">
+                <div class="form-group">
+                  <label>出發起返點 (A)</label>
+                  <input type="text" id="newRtOrigin" class="form-control" value="鹿港" />
+                </div>
+                <div class="form-group">
+                  <label>往返目的地全稱 (B) *</label>
+                  <input type="text" id="newRtDest" class="form-control" placeholder="如：台中南屯麻糍埔公園" />
+                </div>
               </div>
               <div class="form-group">
-                <label>往返時間(分)</label>
-                <input type="number" inputmode="numeric" id="newRtMin" class="form-control" value="70" />
-              </div>
-              <div class="form-group">
-                <label>eTag</label>
-                <input type="number" inputmode="numeric" id="newRtEtag" class="form-control" value="0" />
+                <label class="label-with-opt">
+                  <span>單程公里數 (km)</span>
+                  <label class="not-counted-toggle">
+                    <input type="checkbox" id="chkNewRtKmNotCounted" /> 不計
+                  </label>
+                </label>
+                <input type="number" inputmode="decimal" step="0.1" min="0" id="newRtKmOne" class="form-control" value="30" placeholder="輸入單程公里數" />
               </div>
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+
+            <!-- 預設路線：多點連續 (A→B→C...) -->
+            <div id="presetMultistopBox" style="display:none; margin-bottom:10px;">
+              <div id="presetStopsContainer"></div>
+              <div style="display:flex; gap:6px; margin-top:6px;">
+                <button type="button" class="btn btn-sm btn-secondary" id="btnAddPresetStop">+ 新增下一段 (B→C)</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btnAddPresetReturnStop">↩ 補上返程回起點</button>
+              </div>
+            </div>
+
+            <!-- 往返時間 (含不計) 與 eTag -->
+            <div class="form-row">
+              <div class="form-group">
+                <label class="label-with-opt">
+                  <span>往返時間 (分)</span>
+                  <label class="not-counted-toggle">
+                    <input type="checkbox" id="chkNewRtTimeNotCounted" /> 不計
+                  </label>
+                </label>
+                <input type="number" inputmode="numeric" min="0" id="newRtMin" class="form-control" value="70" placeholder="輸入分鐘" />
+              </div>
+              <div class="form-group">
+                <label>eTag (9折後)</label>
+                <input type="number" inputmode="numeric" min="0" id="newRtEtag" class="form-control" value="0" />
+              </div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:6px;">
               <label class="checkbox-inline">
-                <input type="checkbox" id="newRtClaim" checked /> <span>列入補助里程</span>
+                <input type="checkbox" id="newRtClaim" checked /> <span>列入表1補助里程</span>
               </label>
-              <button type="button" class="btn btn-sm btn-primary" id="btnAddRoutePreset">+ 新增路線</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btnSaveRoutePreset">+ 新增常用路線</button>
             </div>
           </div>
-          <div style="max-height:260px; overflow-y:auto;">
+
+          <div style="max-height:300px; overflow-y:auto;">
             <table class="simple-table" id="routesPresetTable"></table>
           </div>
         </div>
@@ -732,6 +829,237 @@
       </div>
     </section>
   </main>
+
+  <!-- =======================================================================
+       Modal 1：一鍵清除範例資料選擇視窗
+       ======================================================================= -->
+  <div class="modal-backdrop" id="clearDemoModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 class="card-title">🧹 一鍵清除範例資料</h3>
+        <button type="button" class="btn btn-sm btn-secondary" id="btnCloseClearDemoModal">✕</button>
+      </div>
+      <p style="font-size:0.9rem; color:var(--text-main); margin-top:0;">
+        請選擇您要清除的範圍，清除後即可立刻開始輸入正式的工作派遣與休假資料：
+      </p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button type="button" class="btn btn-primary" id="btnConfirmClearTasksOnly" style="padding:12px; justify-content:flex-start; text-align:left; white-space:normal;">
+          ✨ 清除所有範例任務、休假與範例學員（推薦：保留常用路線庫與電費公式設定）
+        </button>
+        <button type="button" class="btn btn-danger" id="btnConfirmClearEverything" style="padding:12px; justify-content:flex-start; text-align:left; white-space:normal;">
+          🗑️ 完全清空全部資料（連同預設常用路線一併清空，全部從零建立）
+        </button>
+        <button type="button" class="btn btn-secondary" id="btnCancelClearDemo">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       Modal 2：修改表1 / 表2 / 表3 表頭視窗
+       ======================================================================= -->
+  <div class="modal-backdrop" id="headerEditModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 class="card-title" id="headerEditModalTitle">✏️ 自訂修改表頭</h3>
+        <button type="button" class="btn btn-sm btn-secondary" id="btnCloseHeaderModal">✕</button>
+      </div>
+      <input type="hidden" id="headerEditTarget" value="t2" />
+
+      <!-- 表2 / 表3 表頭編輯區 -->
+      <div id="headerEditCalBox">
+        <div class="form-group">
+          <label for="inputMonthSpecificTitle">📌 本月專屬表頭標題（優先顯示；若留空則自動套用下方通用格式）</label>
+          <input type="text" id="inputMonthSpecificTitle" class="form-control" placeholder="可直接輸入本月想顯示的完整標題..." />
+        </div>
+        <div class="form-group">
+          <label for="inputTemplateTitle">🌐 各月份通用表頭格式（支援自動帶入 {西元年}、{民國年}、{月}）</label>
+          <input type="text" id="inputTemplateTitle" class="form-control" />
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:4px;">
+            範例：<code>無人機任務休假日 {西元年}_{民國年}_{月}月</code> 或直接寫固定標題皆可。
+          </div>
+        </div>
+      </div>
+
+      <!-- 表1 表頭編輯區 -->
+      <div id="headerEditT1Box" style="display:none;">
+        <div class="form-group">
+          <label for="inputT1TopTitle">表1 表格上方大標題（選填，留空則不顯示上方大標題）</label>
+          <input type="text" id="inputT1TopTitle" class="form-control" placeholder="例如：{民國年}年{月}月 無人機交通補助申請表" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="inputT1ColDate">第1欄表頭 (日期欄)</label>
+            <input type="text" id="inputT1ColDate" class="form-control" placeholder="{民國年}年" />
+          </div>
+          <div class="form-group">
+            <label for="inputT1ColDesc">第4欄表頭 (說明欄)</label>
+            <input type="text" id="inputT1ColDesc" class="form-control" placeholder="說明" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="inputT1ColEtag">第2欄表頭 (可換行)</label>
+            <textarea id="inputT1ColEtag" class="form-control" rows="2"></textarea>
+          </div>
+          <div class="form-group">
+            <label for="inputT1ColKm">第3欄表頭 (可換行)</label>
+            <textarea id="inputT1ColKm" class="form-control" rows="2"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; gap:8px; margin-top:16px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnResetHeaderDefault">↺ 恢復預設表頭</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-secondary" id="btnCancelHeaderModal">取消</button>
+          <button type="button" class="btn btn-primary" id="btnSaveHeaderModal">💾 儲存表頭</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       Modal 3：表1 ~ 表3 報表配色自訂視窗
+       ======================================================================= -->
+  <div class="modal-backdrop" id="colorCustomModal">
+    <div class="modal-card" style="max-width:680px;">
+      <div class="card-header">
+        <h3 class="card-title">🎨 自訂表1 ～ 表3 報表顏色</h3>
+        <button type="button" class="btn btn-sm btn-secondary" id="btnCloseColorModal">✕</button>
+      </div>
+      <p style="font-size:0.83rem; color:var(--text-muted); margin-top:0;">
+        點擊色塊即可自由挑選喜愛的顏色，畫面、匯出圖片 (.png)、Excel 與列印皆會同步套用！
+      </p>
+
+      <div style="font-size:0.88rem; font-weight:800; margin:10px 0 6px;">🚗 表1（交通資料彙整表）</div>
+      <div class="color-picker-grid">
+        <label class="color-item-box"><span>eTag 欄位底色</span><input type="color" data-color-key="t1EtagBg" /></label>
+        <label class="color-item-box"><span>單日公里數欄底色</span><input type="color" data-color-key="t1KmBg" /></label>
+        <label class="color-item-box"><span>總申請費用文字色</span><input type="color" data-color-key="t1TotalText" /></label>
+      </div>
+
+      <div style="font-size:0.88rem; font-weight:800; margin:14px 0 6px;">📅 表2 & 表3（月曆底色與類別色塊）</div>
+      <div class="color-picker-grid">
+        <label class="color-item-box"><span>休假日格子底色</span><input type="color" data-color-key="calLeaveBg" /></label>
+        <label class="color-item-box"><span>一般出勤日格子底色</span><input type="color" data-color-key="calWorkBg" /></label>
+        <label class="color-item-box"><span>航拍色塊底色</span><input type="color" data-color-key="calAerialBg" /></label>
+        <label class="color-item-box"><span>航拍色塊文字色</span><input type="color" data-color-key="calAerialText" /></label>
+        <label class="color-item-box"><span>陪考色塊底色</span><input type="color" data-color-key="calExamBg" /></label>
+        <label class="color-item-box"><span>陪考色塊文字色</span><input type="color" data-color-key="calExamText" /></label>
+        <label class="color-item-box"><span>表2「中彰」文字色</span><input type="color" data-color-key="t2BlueText" /></label>
+        <label class="color-item-box"><span>表2 一般地區文字色</span><input type="color" data-color-key="t2NormalText" /></label>
+        <label class="color-item-box"><span>表3 教學色塊1 (中彰)</span><input type="color" data-color-key="t3TeachBlueBg" /></label>
+        <label class="color-item-box"><span>表3 教學色塊2 (麻糍埔)</span><input type="color" data-color-key="t3TeachYellowBg" /></label>
+        <label class="color-item-box"><span>表3 教學色塊3 (特殊)</span><input type="color" data-color-key="t3TeachPinkBg" /></label>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; gap:8px; margin-top:18px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnResetDefaultColors">↺ 還原預設配色</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-secondary" id="btnCancelColorModal">關閉</button>
+          <button type="button" class="btn btn-primary" id="btnSaveColorModal">💾 儲存配色</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       Modal 4：表1 / 表2 / 表3 單格或單列「內容與顏色」直接自訂視窗
+       ======================================================================= -->
+  <div class="modal-backdrop" id="cellCustomModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 class="card-title" id="cellCustomModalTitle">✏️ 自訂格子內容與顏色</h3>
+        <button type="button" class="btn btn-sm btn-secondary" id="btnCloseCellModal">✕</button>
+      </div>
+      <input type="hidden" id="cellCustomTable" value="" />
+      <input type="hidden" id="cellCustomKey" value="" />
+
+      <!-- 表2 單格快速操作與自訂 -->
+      <div id="cellEditT2Box" style="display:none;">
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <button type="button" class="btn btn-secondary" id="btnT2QuickToggleLeave" style="flex:1;">🌿 切換休假日狀態</button>
+          <button type="button" class="btn btn-secondary" id="btnT2JumpAddTask" style="flex:1;">➕ 新增此日任務</button>
+        </div>
+        <div class="form-group">
+          <label for="inputT2CellText">自訂此格顯示文字（可按 Enter 換多行；留空則自動依任務彙整顯示）</label>
+          <textarea id="inputT2CellText" class="form-control" rows="3" placeholder="例如：&#10;新竹航拍&#10;南屯"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="checkbox-inline" style="margin-bottom:6px;">
+              <input type="checkbox" id="chkT2CellBg" /> <span>自訂此格專屬底色</span>
+            </label>
+            <input type="color" id="inputT2CellBg" value="#c6dfb8" style="width:100%; height:38px; border:1px solid #cbd5e1; border-radius:6px;" />
+          </div>
+          <div class="form-group">
+            <label class="checkbox-inline" style="margin-bottom:6px;">
+              <input type="checkbox" id="chkT2CellFg" /> <span>自訂此格文字顏色</span>
+            </label>
+            <input type="color" id="inputT2CellFg" value="#111827" style="width:100%; height:38px; border:1px solid #cbd5e1; border-radius:6px;" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 表3 單格快速操作與自訂 -->
+      <div id="cellEditT3Box" style="display:none;">
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <button type="button" class="btn btn-primary" id="btnT3JumpAddTask" style="flex:1;">➕ 新增此日派遣任務</button>
+          <button type="button" class="btn btn-secondary" id="btnT3QuickToggleLeave" style="flex:1;">🌿 切換此日休假</button>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="inputT3Holiday">節日紅字標記</label>
+            <input type="text" id="inputT3Holiday" class="form-control" placeholder="如：雙十節" />
+          </div>
+          <div class="form-group">
+            <label class="checkbox-inline" style="margin-bottom:6px;">
+              <input type="checkbox" id="chkT3CellBg" /> <span>自訂此格專屬底色</span>
+            </label>
+            <input type="color" id="inputT3CellBg" value="#f7d0b3" style="width:100%; height:38px; border:1px solid #cbd5e1; border-radius:6px;" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="inputT3LeaveNotes">右上角休假/個人備註（可多行）</label>
+          <textarea id="inputT3LeaveNotes" class="form-control" rows="2" placeholder="如：9:00開戶"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="inputT3ExtraText">格子內額外自訂顯示內容（可多行，顯示於任務下方）</label>
+          <textarea id="inputT3ExtraText" class="form-control" rows="2" placeholder="自由輸入想在此格補充的任何文字..."></textarea>
+        </div>
+      </div>
+
+      <!-- 表1 單列或底部結算文字自訂 -->
+      <div id="cellEditT1Box" style="display:none;">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="inputT1RowEtag">自訂此列 eTag 顯示（留空自動計算）</label>
+            <input type="text" id="inputT1RowEtag" class="form-control" placeholder="如：25 或 —" />
+          </div>
+          <div class="form-group">
+            <label for="inputT1RowKm">自訂此列單日公里數（留空自動計算）</label>
+            <input type="text" id="inputT1RowKm" class="form-control" placeholder="如：66 或 —" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="inputT1RowDesc">自訂此列「說明欄」完整內容（可多行；留空則自動產生路線）</label>
+          <textarea id="inputT1RowDesc" class="form-control" rows="3"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="inputT1ExtraFooter">表1 底部額外補充備註文字（選填，顯示於總費用下方）</label>
+          <textarea id="inputT1ExtraFooter" class="form-control" rows="2" placeholder="可自由輸入本月表1底部的補充說明..."></textarea>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; gap:8px; margin-top:16px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnResetCellOverride">↺ 恢復系統自動內容</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-secondary" id="btnCancelCellModal">取消</button>
+          <button type="button" class="btn btn-primary" id="btnSaveCellModal">💾 套用修改</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- 複製任務至其他日期彈出視窗 -->
   <div class="modal-backdrop" id="copyModal">
