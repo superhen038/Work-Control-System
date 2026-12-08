@@ -13,10 +13,10 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="format-detection" content="telephone=no" />
 
-  <link rel="manifest" href="./manifest.json?v=1.8.0" />
+  <link rel="manifest" href="./manifest.json?v=1.9.1" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.8.0" />
+  <link rel="stylesheet" href="./styles.css?v=1.9.1" />
 </head>
 <body>
   <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
@@ -41,18 +41,16 @@
           <img src="./icon-192.png" alt="C.執勤員管制" />
         </div>
         <div>
-          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.8.0</span></h1>
+          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.9.1</span></h1>
           <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆 ・ 表4 工時統計</p>
           <div class="creator-tag-mobile" style="margin-top:1px;">© 由 宮驍衛 製作</div>
         </div>
       </div>
 
-      <!-- 快捷範例切換、回復上一步、一鍵清除範例與備份操作 -->
+      <!-- 回復上一步、清除當月資料與備份操作 -->
       <div class="header-actions">
         <button type="button" class="btn btn-sm btn-undo" id="btnUndoHeader" data-undo-action="1" disabled title="回復上一個編輯或刪除動作 (Ctrl+Z)">↩ 回復上一步</button>
-        <button type="button" class="btn btn-sm btn-ghost-light" id="btnJumpOct" title="檢視115年10月(表2/表3範例)">10月範例</button>
-        <button type="button" class="btn btn-sm btn-ghost-light" id="btnJumpNov" title="檢視115年11月(表1範例)">11月範例</button>
-        <button type="button" class="btn btn-sm btn-clear-demo" id="btnQuickClearDemo" title="一鍵清除範例資料，開始正式輸入">🧹 清除範例</button>
+        <button type="button" class="btn btn-sm btn-clear-demo" id="btnClearCurrentMonth" title="清除目前檢視月份的資料（含雙重防誤觸確認）">🗑️ 清除當月資料</button>
         <button type="button" class="btn btn-sm btn-ghost-light" id="btnQuickExportBackup">💾 備份</button>
         <button type="button" class="btn btn-sm btn-ghost-light" id="btnQuickImportBackup">📂 匯入</button>
         <input type="file" id="fileImportBackup" accept=".json,application/json" style="display:none;" />
@@ -576,7 +574,7 @@
         </div>
         <div class="report-toolbar-actions">
           <div class="mobile-zoom-toggle" data-zoom-group="t1">
-            <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
+            <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 一頁全覽</button>
             <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
           </div>
           <button type="button" class="btn btn-sm btn-undo" id="btnUndoT1" data-undo-action="1" disabled title="回復上一個編輯動作">↩ 回復</button>
@@ -584,7 +582,7 @@
           <button type="button" class="btn btn-sm btn-secondary" data-open-color-modal="t1">🎨 自訂顏色</button>
           <button type="button" class="btn btn-sm btn-secondary" id="btnAddT1CustomRow">➕ 新增表1列</button>
           <button type="button" class="btn btn-sm btn-secondary" id="btnToggleExpenseBox">➕ 其他費用</button>
-          <button type="button" class="btn btn-sm btn-primary" id="btnExportT1Png">📤 分享圖片/存相簿</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnExportT1Png">📸 存照片 / 分享</button>
           <button type="button" class="btn btn-sm btn-success" id="btnExportT1Excel">📊 Excel</button>
           <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印</button>
         </div>
@@ -651,18 +649,18 @@
             <span class="legend-item"><span class="legend-swatch" style="background:var(--cal-aerial-bg);"></span>航拍</span>
           </div>
           <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
-            💡 每格固定分為「日期 / 上午 / 下午」三區塊對齊！點擊任一格可分別編輯上午、下午文字與底色，誤改可按「↩ 回復」。
+            💡 每格固定分為「日期 / 上午 / 下午」三區塊對齊！點擊任一格可分別編輯日期、上午、下午底色與文字，誤改可按「↩ 回復」。
           </div>
         </div>
         <div class="report-toolbar-actions">
           <div class="mobile-zoom-toggle" data-zoom-group="t2">
-            <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
+            <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 一頁全覽</button>
             <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
           </div>
           <button type="button" class="btn btn-sm btn-undo" id="btnUndoT2" data-undo-action="1" disabled title="回復上一個編輯動作">↩ 回復</button>
           <button type="button" class="btn btn-sm btn-secondary" data-open-header-edit="t2">✏️ 修改表頭</button>
           <button type="button" class="btn btn-sm btn-secondary" data-open-color-modal="t2">🎨 自訂顏色</button>
-          <button type="button" class="btn btn-sm btn-primary" id="btnExportT2Png">📤 分享圖片/存相簿</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnExportT2Png">📸 存照片 / 分享</button>
           <button type="button" class="btn btn-sm btn-success" id="btnExportT2Excel">📊 Excel</button>
           <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印</button>
         </div>
@@ -693,13 +691,13 @@
         </div>
         <div class="report-toolbar-actions">
           <div class="mobile-zoom-toggle" data-zoom-group="t3">
-            <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
+            <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 一頁全覽</button>
             <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
           </div>
           <button type="button" class="btn btn-sm btn-undo" id="btnUndoT3" data-undo-action="1" disabled title="回復上一個編輯動作">↩ 回復</button>
           <button type="button" class="btn btn-sm btn-secondary" data-open-header-edit="t3">✏️ 修改表頭</button>
           <button type="button" class="btn btn-sm btn-secondary" data-open-color-modal="t3">🎨 自訂顏色</button>
-          <button type="button" class="btn btn-sm btn-primary" id="btnExportT3Png">📤 分享圖片/存相簿</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnExportT3Png">📸 存照片 / 分享</button>
           <button type="button" class="btn btn-sm btn-success" id="btnExportT3Excel">📊 Excel</button>
           <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印</button>
         </div>
@@ -723,7 +721,7 @@
         </div>
         <div class="report-toolbar-actions">
           <div class="mobile-zoom-toggle" data-zoom-group="t4">
-            <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 適應螢幕</button>
+            <button type="button" class="zoom-mode-btn active" data-zoom-mode="fit">📱 一頁全覽</button>
             <button type="button" class="zoom-mode-btn" data-zoom-mode="actual">🔍 原尺寸</button>
           </div>
           <button type="button" class="btn btn-sm btn-secondary" id="btnT4QuickEditIcons" title="自訂上方卡片與欄位的小圖示（支援手機內建符號）">🎭 改符號</button>
@@ -731,6 +729,7 @@
             🎨 交通欄底色
             <input type="color" id="inputT4TrafficBg" value="#e0f2fe" style="width:20px; height:20px; border:1px solid #94a3b8; border-radius:4px; padding:0; background:transparent; cursor:pointer;" />
           </label>
+          <button type="button" class="btn btn-sm btn-primary" id="btnExportT4Png">📸 存照片 / 分享</button>
           <button type="button" class="btn btn-sm btn-success" id="btnExportT4Excel">📊 Excel</button>
           <button type="button" class="btn btn-sm btn-secondary" onclick="window.print()">🖨️ 列印</button>
         </div>
@@ -905,11 +904,10 @@
           </form>
 
           <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border-light);">
-            <h3 style="font-size:0.93rem; margin:0 0 10px 0;">🗄️ 資料備份、同步與一鍵清除範例</h3>
+            <h3 style="font-size:0.93rem; margin:0 0 10px 0;">🗄️ 資料備份、同步與當月資料管理</h3>
             <div style="display:flex; flex-direction:column; gap:8px;">
               <button type="button" class="btn btn-secondary btn-sm" id="btnSettingsBackup">💾 匯出 / 分享系統備份檔 (.json)</button>
-              <button type="button" class="btn btn-danger btn-sm" id="btnOpenClearDemoFromSettings">🧹 一鍵清除範例資料 (開始正式登錄新資料)</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btnReloadDemoData">🔄 重新載入 115年10~11月 範例資料</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btnOpenClearMonthFromSettings">🗑️ 清除當月資料（含雙重防誤觸確認）</button>
             </div>
           </div>
         </div>
@@ -1157,7 +1155,7 @@
         <!-- 4. 系統版本與版權宣告資訊 -->
         <div class="card" style="grid-column: 1 / -1; text-align:center; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
           <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:4px;">
-            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.8.0</span>
+            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.9.1</span>
           </div>
           <div style="font-size:0.9rem; font-weight:700; color:#334155; margin-bottom:10px;">
             版權宣告：© 2026 由 <strong>宮驍衛</strong> 製作 ｜ All Rights Reserved. 版權所有
@@ -1174,7 +1172,7 @@
   <footer class="app-footer">
     <div class="app-footer-inner">
       <div>
-        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.8.0</strong>
+        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.9.1</strong>
       </div>
       <div>
         © 2026 <span class="copyright-highlight">由 宮驍衛 製作</span> ｜ 版權所有 All Rights Reserved.
@@ -1188,25 +1186,34 @@
   </footer>
 
   <!-- =======================================================================
-       Modal 1：一鍵清除範例資料選擇視窗
+       Modal 1：清除當月資料（雙重防誤觸安全確認視窗）
        ======================================================================= -->
-  <div class="modal-backdrop" id="clearDemoModal">
-    <div class="modal-card">
+  <div class="modal-backdrop" id="clearMonthModal">
+    <div class="modal-card" style="max-width:480px;">
       <div class="card-header">
-        <h3 class="card-title">🧹 一鍵清除範例資料</h3>
-        <button type="button" class="btn btn-sm btn-secondary" id="btnCloseClearDemoModal">✕</button>
+        <h3 class="card-title" style="color:#dc2626;">⚠️ 清除當月資料（防誤觸安全確認）</h3>
+        <button type="button" class="btn btn-sm btn-secondary" id="btnCloseClearMonthModal">✕</button>
       </div>
-      <p style="font-size:0.9rem; color:var(--text-main); margin-top:0;">
-        請選擇您要清除的範圍，清除後即可立刻開始輸入正式的工作派遣與休假資料：
-      </p>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <button type="button" class="btn btn-primary" id="btnConfirmClearTasksOnly" style="padding:12px; justify-content:flex-start; text-align:left; white-space:normal;">
-          ✨ 清除所有範例任務、休假與範例學員（推薦：保留常用路線庫與電費公式設定）
-        </button>
-        <button type="button" class="btn btn-danger" id="btnConfirmClearEverything" style="padding:12px; justify-content:flex-start; text-align:left; white-space:normal;">
-          🗑️ 完全清空全部資料（連同預設常用路線一併清空，全部從零建立）
-        </button>
-        <button type="button" class="btn btn-secondary" id="btnCancelClearDemo">取消</button>
+      <div id="clearMonthSummaryBox" style="background:#fef2f2; border:1.5px solid #fecaca; border-radius:10px; padding:12px 14px; margin-bottom:12px; font-size:0.88rem; line-height:1.6; color:#7f1d1d;"></div>
+      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:9px 12px; margin-bottom:14px; font-size:0.8rem; color:#475569; line-height:1.5;">
+        🛡️ <strong>安心提醒：</strong>只會清除上述<strong>當月</strong>資料，<strong>不會影響</strong>其他月份紀錄、學員名冊、常用路線與系統設定；且清除後若反悔，點頂部「<strong>↩ 回復上一步</strong>」仍可一鍵復原！
+      </div>
+
+      <!-- 雙重防誤觸機制 -->
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
+        <label class="checkbox-inline" style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 12px; font-weight:700; color:#92400e;">
+          <input type="checkbox" id="chkConfirmClearMonth" />
+          <span id="clearMonthCheckLabel">我已確認要清除當月所有資料</span>
+        </label>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="inputConfirmClearMonthCode" id="clearMonthCodeLabel" style="font-weight:700; color:#dc2626;">請輸入當月月份數字以解鎖清除鍵：</label>
+          <input type="text" inputmode="numeric" pattern="[0-9]*" id="inputConfirmClearMonthCode" class="form-control" autocomplete="off" placeholder="請輸入當月月份數字" />
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" id="btnCancelClearMonth">取消</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmClearCurrentMonth" disabled>🗑️ 確認清除當月資料</button>
       </div>
     </div>
   </div>
@@ -1357,9 +1364,18 @@
             <input type="text" id="inputT2PmText" class="form-control" placeholder="例如：南屯、中彰 (留空則無下午)" />
           </div>
         </div>
+        <div class="form-group">
+          <label>📅 日期區塊底色 (第1格，選填)</label>
+          <div class="color-current-bar">
+            <input type="color" id="inputT2DateBg" value="#f7d0b3" />
+            <span id="badgeT2DateBgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">跟隨整格</span>
+            <button type="button" class="btn btn-sm btn-secondary" id="btnClearT2DateBg" style="padding:2px 6px;">預設</button>
+          </div>
+          <div class="swatch-palette" id="swatchesT2DateBg"></div>
+        </div>
         <div class="form-row">
           <div class="form-group">
-            <label>☀️ 上午區塊底色 (選填)</label>
+            <label>☀️ 上午區塊底色 (第2格，選填)</label>
             <div class="color-current-bar">
               <input type="color" id="inputT2AmBg" value="#7b2f9e" />
               <span id="badgeT2AmBgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">跟隨整格</span>
@@ -1368,7 +1384,7 @@
             <div class="swatch-palette" id="swatchesT2AmBg"></div>
           </div>
           <div class="form-group">
-            <label>🌤️ 下午區塊底色 (選填)</label>
+            <label>🌤️ 下午區塊底色 (第3格，選填)</label>
             <div class="color-current-bar">
               <input type="color" id="inputT2PmBg" value="#f7d0b3" />
               <span id="badgeT2PmBgState" style="font-size:0.75rem; font-weight:700; color:#475569; flex:1;">跟隨整格</span>
@@ -1561,10 +1577,14 @@
         <h3 class="card-title" id="previewModalTitle">🖼️ 報表高畫質圖片</h3>
         <button type="button" class="btn btn-sm btn-secondary" id="btnClosePreviewModal">關閉</button>
       </div>
-      <p style="font-size:0.84rem; color:#0f62fe; font-weight:700; margin:0 0 10px 0;">
-        💡 iPhone 操作提示：直接「長按下方圖片」即可選擇「儲存到照片」或「拷貝」貼到 LINE！
+      <p style="font-size:0.84rem; color:#0f62fe; font-weight:700; margin:0 0 10px 0; line-height:1.5;">
+        💡 <strong>存入 iPhone 照片方法：</strong>點下方「📤 分享 / 存到照片」選擇「<strong>儲存影像</strong>」，或直接「<strong>長按下方圖片</strong>」選擇「<strong>儲存到照片</strong>」！
       </p>
-      <div style="border:1px solid #cbd5e1; border-radius:8px; overflow:auto; max-height:65vh; background:#f8fafc; padding:6px;">
+      <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" id="btnPreviewShareAgain" style="flex:1;">📤 分享 / 存到照片</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnPreviewDownloadImg" style="flex:1;">⬇️ 下載圖片檔案</button>
+      </div>
+      <div style="border:1px solid #cbd5e1; border-radius:8px; overflow:auto; max-height:60vh; background:#f8fafc; padding:6px;">
         <img id="previewModalImg" alt="報表預覽圖" style="width:100%; height:auto; display:block;" />
       </div>
     </div>
@@ -1573,8 +1593,8 @@
   <!-- 訊息提示 Toast -->
   <div class="toast-box" id="toastBox"></div>
 
-  <script src="./data.js?v=1.8.0"></script>
-  <script src="./canvas-export.js?v=1.8.0"></script>
-  <script src="./app.js?v=1.8.0"></script>
+  <script src="./data.js?v=1.9.1"></script>
+  <script src="./canvas-export.js?v=1.9.1"></script>
+  <script src="./app.js?v=1.9.1"></script>
 </body>
 </html>

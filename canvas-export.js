@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.7.0)
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.9.1)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -456,6 +456,12 @@ window.ReportCanvasExporter = (function () {
           ctx.fillRect(cx, ry + slotDateH, colW, slotHalfH);
         }
 
+        // 2.5 若日期區塊（第1格）有獨立自訂底色
+        if (slot.dateBg) {
+          ctx.fillStyle = slot.dateBg;
+          ctx.fillRect(cx, ry, colW, slotDateH);
+        }
+
         // 3. 若下午有獨立色塊底色
         if (slot.pmBg) {
           ctx.fillStyle = slot.pmBg;
@@ -791,6 +797,346 @@ window.ReportCanvasExporter = (function () {
     return canvas;
   }
 
+  // =========================================================================
+  // 繪製 表4：工時統計表（週工時 & 月工時，含上方 6 張摘要卡與自訂交通欄底色）
+  // =========================================================================
+  function renderTable4Canvas(payload) {
+    const { rocYear, month, data, icons, colors } = payload;
+    const c = colors || {};
+    const ic = icons || {};
+    const t4TrafficBg = c.t4TrafficBg || "#e0f2fe";
+    const fmtHr = (v) => (v > 0 ? v.toFixed(1) : "—");
+
+    const scale = 2;
+    const W = 1040;
+    const padX = 28;
+    const padY = 26;
+    const contentW = W - padX * 2;
+
+    // 欄位寬度
+    const colDate = 104;
+    const colNum = 76;
+    const colTraffic = 88;
+    const colTotal = 82;
+    const colDesc = contentW - colDate - colNum * 4 - colTraffic - colTotal;
+
+    const tmpCanvas = document.createElement("canvas");
+    const tmpCtx = tmpCanvas.getContext("2d");
+    tmpCtx.font = `500 12.5px ${FONT_FAMILY}`;
+
+    // 預先計算所有表格列與高度
+    const renderRows = [];
+    if (!data.weekGroups || data.weekGroups.length === 0) {
+      renderRows.push({ type: "empty", h: 64 });
+    } else {
+      data.weekGroups.forEach((wg) => {
+        renderRows.push({
+          type: "weekHead",
+          label: `📅 第 ${wg.weekNum} 週（${wg.rangeLabel}）`,
+          h: 32
+        });
+        wg.rows.forEach((r) => {
+          const wrappedDesc = [];
+          (r.descLines || []).forEach((ln) => {
+            wrappedDesc.push(...wrapTextLines(tmpCtx, ln, colDesc - 16));
+          });
+          const lineCount = Math.max(1, wrappedDesc.length);
+          const rowH = Math.max(42, lineCount * 18 + 14);
+          renderRows.push({ type: "day", row: r, wrappedDesc, h: rowH });
+        });
+        renderRows.push({
+          type: "weekSub",
+          label: `第 ${wg.weekNum} 週工時小計（執勤 ${wg.weekDutyHr.toFixed(1)} hr）`,
+          wg,
+          h: 34
+        });
+      });
+
+      renderRows.push({
+        type: "monthTotal",
+        label: `${rocYear}年${month}月 月工時總計（執勤 ${data.monthDutyHr.toFixed(1)} hr）`,
+        h: 40
+      });
+      renderRows.push({ type: "bottomLabels", h: 30 });
+    }
+
+    const titleH = 40;
+    const cardsH = 74;
+    const cardsGap = 14;
+    const theadH = 48;
+    const tbodyH = renderRows.reduce((acc, r) => acc + r.h, 0);
+    const footerBrandH = 26;
+    const H = padY * 2 + titleH + cardsH + cardsGap + theadH + tbodyH + footerBrandH;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+
+    // 白色紙張背景
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+
+    // 標題列
+    let curY = padY;
+    ctx.fillStyle = "#0f172a";
+    ctx.font = `800 21px ${FONT_FAMILY}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${ic.total || "⏱️"} ${rocYear}年${month}月 工時統計表（週工時 ＆ 月工時）`, padX, curY + 18);
+
+    ctx.fillStyle = "#475569";
+    ctx.font = `600 13px ${FONT_FAMILY}`;
+    ctx.textAlign = "right";
+    ctx.fillText(`單位：小時 (hr) ・ 出勤 ${data.monthWorkDays} 天`, W - padX, curY + 18);
+    curY += titleH;
+
+    // 6 張摘要卡
+    const cards = [
+      { label: `${ic.aerial || "🚁"} 航拍時數`, val: `${data.monthAerialHr.toFixed(1)} hr`, sub: "本月航拍執勤", accent: "#0284c7" },
+      { label: `${ic.teaching || "🎓"} 教學時數`, val: `${data.monthTeachHr.toFixed(1)} hr`, sub: "本月場地教學", accent: "#d97706" },
+      { label: `${ic.exam || "🏅"} 陪考時數`, val: `${data.monthExamHr.toFixed(1)} hr`, sub: "本月考場陪考", accent: "#7c3aed" },
+      { label: `${ic.other || "💬"} 其他時數`, val: `${data.monthOtherHr.toFixed(1)} hr`, sub: "會議 / 維修 / 其他", accent: "#475569" },
+      { label: `${ic.traffic || "🚗"} 交通往返`, val: `${data.monthTrafficHr.toFixed(1)} hr`, sub: `共 ${data.monthDriveMins} 分鐘`, accent: "#059669" },
+      { label: `${ic.total || "⏱️"} 本月總工時`, val: `${data.monthTotalHr.toFixed(1)} hr`, sub: `執勤 ${data.monthDutyHr.toFixed(1)}h ＋ 交通 ${data.monthTrafficHr.toFixed(1)}h`, accent: "#2563eb" }
+    ];
+    const cardGap = 8;
+    const cardW = (contentW - cardGap * 5) / 6;
+    cards.forEach((cd, idx) => {
+      const cx = padX + idx * (cardW + cardGap);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(cx, curY, cardW, cardsH);
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx, curY, cardW, cardsH);
+      ctx.fillStyle = cd.accent;
+      ctx.fillRect(cx, curY, 4, cardsH);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#475569";
+      ctx.font = `700 11.5px ${FONT_FAMILY}`;
+      ctx.fillText(cd.label, cx + 10, curY + 18);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = `800 18px ${FONT_FAMILY}`;
+      ctx.fillText(cd.val, cx + 10, curY + 42);
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = `600 10px ${FONT_FAMILY}`;
+      ctx.fillText(cd.sub, cx + 10, curY + 61);
+    });
+    curY += cardsH + cardsGap;
+
+    // 表格座標
+    const tx = padX;
+    const tableTopY = curY;
+    const colXs = [
+      tx,
+      tx + colDate,
+      tx + colDate + colDesc,
+      tx + colDate + colDesc + colNum,
+      tx + colDate + colDesc + colNum * 2,
+      tx + colDate + colDesc + colNum * 3,
+      tx + colDate + colDesc + colNum * 4,
+      tx + colDate + colDesc + colNum * 4 + colTraffic
+    ];
+    const colWs = [colDate, colDesc, colNum, colNum, colNum, colNum, colTraffic, colTotal];
+
+    // 表頭
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(tx, curY, contentW, theadH);
+    ctx.fillStyle = t4TrafficBg;
+    ctx.fillRect(colXs[6], curY, colTraffic, theadH);
+
+    const headTexts = [
+      ["日期", "(星期)"],
+      ["執勤內容（含場地與班別）"],
+      [`${ic.aerial || "🚁"} 航拍`, "(hr)"],
+      [`${ic.teaching || "🎓"} 教學`, "(hr)"],
+      [`${ic.exam || "🏅"} 陪考`, "(hr)"],
+      [`${ic.other || "💬"} 其他`, "(hr)"],
+      [`${ic.traffic || "🚗"} 交通往返`, "(hr)"],
+      [`${ic.total || "⏱️"} 單日合計`, "(hr)"]
+    ];
+    ctx.fillStyle = "#0f172a";
+    ctx.font = `700 12.5px ${FONT_FAMILY}`;
+    ctx.textAlign = "center";
+    headTexts.forEach((lines, i) => {
+      const cx = colXs[i] + colWs[i] / 2;
+      if (lines.length === 1) {
+        ctx.fillText(lines[0], cx, curY + theadH / 2);
+      } else {
+        ctx.fillText(lines[0], cx, curY + theadH / 2 - 9);
+        ctx.fillText(lines[1], cx, curY + theadH / 2 + 10);
+      }
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(colXs[i], curY, colWs[i], theadH);
+    });
+    curY += theadH;
+
+    // 表格列
+    renderRows.forEach((item) => {
+      const rh = item.h;
+      if (item.type === "empty") {
+        ctx.fillStyle = "#64748b";
+        ctx.font = `600 14px ${FONT_FAMILY}`;
+        ctx.textAlign = "center";
+        ctx.fillText(`${rocYear}年${month}月 尚無工時統計紀錄`, tx + contentW / 2, curY + rh / 2);
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.strokeRect(tx, curY, contentW, rh);
+      } else if (item.type === "weekHead") {
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(tx, curY, contentW, rh);
+        ctx.fillStyle = "#1e293b";
+        ctx.font = `800 12.5px ${FONT_FAMILY}`;
+        ctx.textAlign = "left";
+        ctx.fillText(item.label, tx + 10, curY + rh / 2);
+        ctx.strokeStyle = "#64748b";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tx, curY, contentW, rh);
+      } else if (item.type === "day") {
+        const r = item.row;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(tx, curY, contentW, rh);
+        ctx.fillStyle = t4TrafficBg;
+        ctx.fillRect(colXs[6], curY, colTraffic, rh);
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = `700 12.5px ${FONT_FAMILY}`;
+        ctx.textAlign = "center";
+        ctx.fillText(r.dateLabel, colXs[0] + colDate / 2, curY + rh / 2);
+
+        ctx.font = `500 12.5px ${FONT_FAMILY}`;
+        ctx.textAlign = "left";
+        const startTextY = curY + (rh - item.wrappedDesc.length * 18) / 2 + 9;
+        item.wrappedDesc.forEach((ln, li) => {
+          ctx.fillText(ln, colXs[1] + 8, startTextY + li * 18);
+        });
+
+        ctx.textAlign = "center";
+        ctx.font = `700 13px ${FONT_FAMILY}`;
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(fmtHr(r.aerialHr), colXs[2] + colNum / 2, curY + rh / 2);
+        ctx.fillText(fmtHr(r.teachHr), colXs[3] + colNum / 2, curY + rh / 2);
+        ctx.fillText(fmtHr(r.examHr), colXs[4] + colNum / 2, curY + rh / 2);
+        ctx.fillText(fmtHr(r.otherHr), colXs[5] + colNum / 2, curY + rh / 2);
+
+        if (r.trafficHr > 0) {
+          ctx.fillText(r.trafficHr.toFixed(1), colXs[6] + colTraffic / 2, curY + rh / 2 - 7);
+          ctx.fillStyle = "#475569";
+          ctx.font = `600 10.5px ${FONT_FAMILY}`;
+          ctx.fillText(`(${r.driveMins}分)`, colXs[6] + colTraffic / 2, curY + rh / 2 + 9);
+        } else {
+          ctx.fillText("—", colXs[6] + colTraffic / 2, curY + rh / 2);
+        }
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = `800 13px ${FONT_FAMILY}`;
+        ctx.fillText(r.totalHr.toFixed(1), colXs[7] + colTotal / 2, curY + rh / 2);
+
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 8; i++) {
+          ctx.strokeRect(colXs[i], curY, colWs[i], rh);
+        }
+      } else if (item.type === "weekSub") {
+        const wg = item.wg;
+        ctx.fillStyle = "#eff6ff";
+        ctx.fillRect(tx, curY, contentW, rh);
+        ctx.fillStyle = t4TrafficBg;
+        ctx.fillRect(colXs[6], curY, colTraffic, rh);
+
+        ctx.fillStyle = "#1d4ed8";
+        ctx.font = `800 12.5px ${FONT_FAMILY}`;
+        ctx.textAlign = "right";
+        ctx.fillText(item.label, colXs[2] - 10, curY + rh / 2);
+
+        ctx.textAlign = "center";
+        ctx.fillText(wg.weekAerialHr.toFixed(1), colXs[2] + colNum / 2, curY + rh / 2);
+        ctx.fillText(wg.weekTeachHr.toFixed(1), colXs[3] + colNum / 2, curY + rh / 2);
+        ctx.fillText(wg.weekExamHr.toFixed(1), colXs[4] + colNum / 2, curY + rh / 2);
+        ctx.fillText(wg.weekOtherHr.toFixed(1), colXs[5] + colNum / 2, curY + rh / 2);
+        ctx.fillText(wg.weekTrafficHr.toFixed(1), colXs[6] + colTraffic / 2, curY + rh / 2);
+        ctx.fillText(wg.weekTotalHr.toFixed(1), colXs[7] + colTotal / 2, curY + rh / 2);
+
+        ctx.strokeStyle = "#60a5fa";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tx, curY, colDate + colDesc, rh);
+        for (let i = 2; i < 8; i++) {
+          ctx.strokeRect(colXs[i], curY, colWs[i], rh);
+        }
+      } else if (item.type === "monthTotal") {
+        ctx.fillStyle = "#fef3c7";
+        ctx.fillRect(tx, curY, contentW, rh);
+        ctx.fillStyle = t4TrafficBg;
+        ctx.fillRect(colXs[6], curY, colTraffic, rh);
+
+        ctx.fillStyle = "#92400e";
+        ctx.font = `800 14px ${FONT_FAMILY}`;
+        ctx.textAlign = "right";
+        ctx.fillText(item.label, colXs[2] - 10, curY + rh / 2);
+
+        ctx.textAlign = "center";
+        ctx.fillText(data.monthAerialHr.toFixed(1), colXs[2] + colNum / 2, curY + rh / 2);
+        ctx.fillText(data.monthTeachHr.toFixed(1), colXs[3] + colNum / 2, curY + rh / 2);
+        ctx.fillText(data.monthExamHr.toFixed(1), colXs[4] + colNum / 2, curY + rh / 2);
+        ctx.fillText(data.monthOtherHr.toFixed(1), colXs[5] + colNum / 2, curY + rh / 2);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(data.monthTrafficHr.toFixed(1), colXs[6] + colTraffic / 2, curY + rh / 2);
+        ctx.fillStyle = "#92400e";
+        ctx.fillText(data.monthTotalHr.toFixed(1), colXs[7] + colTotal / 2, curY + rh / 2);
+
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(tx, curY, colDate + colDesc, rh);
+        for (let i = 2; i < 8; i++) {
+          ctx.strokeRect(colXs[i], curY, colWs[i], rh);
+        }
+      } else if (item.type === "bottomLabels") {
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(tx, curY, contentW, rh);
+        ctx.fillStyle = t4TrafficBg;
+        ctx.fillRect(colXs[6], curY, colTraffic, rh);
+
+        ctx.fillStyle = "#64748b";
+        ctx.font = `700 11.5px ${FONT_FAMILY}`;
+        ctx.textAlign = "right";
+        ctx.fillText("欄位對照 ➔", colXs[2] - 10, curY + rh / 2);
+
+        ctx.fillStyle = "#334155";
+        ctx.textAlign = "center";
+        const lbls = ["航拍", "教學", "陪考", "其他", "交通", "合計"];
+        lbls.forEach((lb, idx) => {
+          const ci = idx + 2;
+          ctx.fillText(lb, colXs[ci] + colWs[ci] / 2, curY + rh / 2);
+        });
+
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(tx, curY, colDate + colDesc, rh);
+        for (let i = 2; i < 8; i++) {
+          ctx.strokeRect(colXs[i], curY, colWs[i], rh);
+        }
+      }
+      curY += rh;
+    });
+
+    // 外框粗線
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(tx, tableTopY, contentW, theadH + tbodyH);
+
+    // 底部版權微浮水印
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = `600 11px ${FONT_FAMILY}`;
+    ctx.textAlign = "right";
+    ctx.fillText("C.執勤員的工作派遣與休假管制系統 ｜ © 2026 由 宮驍衛 製作", W - padX, curY + 16);
+
+    return canvas;
+  }
+
   function shareOrPreviewCanvas(canvas, filename, onOpenPreviewModal) {
     canvas.toBlob(async (blob) => {
       if (!blob) return;
@@ -839,6 +1185,7 @@ window.ReportCanvasExporter = (function () {
     renderTable1Canvas,
     renderTable2Canvas,
     renderTable3Canvas,
+    renderTable4Canvas,
     shareOrPreviewCanvas
   };
 })();

@@ -1,12 +1,12 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.8.0)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.1)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.8.0";
+  const APP_VERSION = "1.9.1";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -35,6 +35,7 @@
     autoPmText: "",
     activeBg: "",
     activeFg: "",
+    dateBg: "",
     amBg: "",
     pmBg: "",
     extraBg: ""
@@ -558,7 +559,7 @@
     bindFormEvents();
     bindStudentsEvents();
     bindSettingsEvents();
-    bindClearDemoModal();
+    bindClearMonthModal();
     bindHeaderEditModal();
     bindColorCustomModal();
     bindCellCustomModal();
@@ -673,12 +674,26 @@
       if (!vp || !paper) return;
 
       const availW = vp.clientWidth;
-      if (reportZoomMode === "fit" && availW > 0 && availW < naturalW) {
-        const ratio = availW / naturalW;
-        paper.style.transform = `scale(${ratio})`;
+      const isNarrowViewport = window.innerWidth <= 920;
+
+      if (reportZoomMode === "fit" && availW > 0 && (availW < naturalW || isNarrowViewport)) {
+        // 先量測原始尺寸，再同時考量寬度與可視高度（讓 iPhone 15 Pro 可整張一頁看完）
+        paper.style.transform = "none";
+        const naturalH = paper.offsetHeight || 600;
+        const rect = vp.getBoundingClientRect();
+        const bottomReserve = isNarrowViewport ? 88 : 28;
+        const availH = Math.max(360, window.innerHeight - Math.max(rect.top, 80) - bottomReserve);
+
+        const ratioW = availW / naturalW;
+        const ratioH = availH / naturalH;
+        const ratio = Math.min(1, ratioW, ratioH);
+        const scaledW = naturalW * ratio;
+        const leftOffset = Math.max(0, Math.floor((availW - scaledW) / 2));
+
+        paper.style.transform = `translateX(${leftOffset}px) scale(${ratio})`;
         paper.style.margin = "0";
         vp.style.overflowX = "hidden";
-        vp.style.height = `${Math.ceil(paper.offsetHeight * ratio) + 6}px`;
+        vp.style.height = `${Math.ceil(naturalH * ratio) + 6}px`;
       } else {
         paper.style.transform = "none";
         paper.style.margin = "0 auto";
@@ -733,16 +748,6 @@
       if (e.target.value) setGlobalMonth(e.target.value, true);
     });
 
-    $("btnJumpOct").addEventListener("click", () => {
-      setGlobalMonth("2026-10", true);
-      showToast("已切換至 115年10月");
-    });
-    $("btnJumpNov").addEventListener("click", () => {
-      setGlobalMonth("2026-11", true);
-      switchTab("table1");
-      showToast("已切換至 115年11月");
-    });
-
     document.querySelectorAll(".nav-tab, .m-nav-item").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
@@ -757,45 +762,114 @@
     $("fileImportBackup").addEventListener("change", handleImportJsonBackup);
   }
 
-  // ================= 一鍵清除範例 Modal =================
-  function bindClearDemoModal() {
-    const open = () => $("clearDemoModal").classList.add("open");
-    const close = () => $("clearDemoModal").classList.remove("open");
+  // ================= 清除當月資料 Modal（雙重防誤觸安全確認） =================
+  function bindClearMonthModal() {
+    const chk = $("chkConfirmClearMonth");
+    const codeInput = $("inputConfirmClearMonthCode");
+    const btnConfirm = $("btnConfirmClearCurrentMonth");
 
-    $("btnQuickClearDemo").addEventListener("click", open);
-    $("btnOpenClearDemoFromSettings").addEventListener("click", open);
-    $("btnCloseClearDemoModal").addEventListener("click", close);
-    $("btnCancelClearDemo").addEventListener("click", close);
+    const syncConfirmUnlock = () => {
+      const { month } = parseYearMonth(currentMonth);
+      const typedNum = parseInt((codeInput.value || "").trim(), 10);
+      const isCodeMatch = !isNaN(typedNum) && typedNum === month;
+      btnConfirm.disabled = !(chk.checked && isCodeMatch);
+    };
 
-    $("btnConfirmClearTasksOnly").addEventListener("click", () => {
-      pushUndoSnapshot("清除範例資料");
-      db.tasks = [];
-      db.dayMeta = {};
-      db.otherExpenses = [];
-      db.students = [];
-      db.tableOverrides = { t1Rows: {}, t1CustomRows: [], t1Footers: {}, t2Cells: {}, t3Cells: {} };
-      saveDatabase(db);
-      close();
-      clearAllFormInputsCleanly(false);
-      renderAll();
-      switchTab("workbench");
-      showToast("✨ 已清除所有範例資料！保留常用路線與設定，可開始正式登錄。");
+    const open = () => {
+      const ym = currentMonth;
+      const { rocYear, month } = parseYearMonth(ym);
+      const mTasksCount = (db.tasks || []).filter((t) => (t.date || "").startsWith(ym)).length;
+      const mLeaveCount = Object.keys(db.dayMeta || {}).filter((k) => k.startsWith(ym)).length;
+      const mExpCount = (db.otherExpenses || []).filter(
+        (e) => e.yearMonth === ym || e.month === ym || (e.date || "").startsWith(ym)
+      ).length;
+
+      $("clearMonthSummaryBox").innerHTML = `
+        <div style="font-size:0.98rem; font-weight:800; margin-bottom:4px;">
+          即將清除月份：${rocYear}年${month}月（${ym}）
+        </div>
+        <div>• 當月任務紀錄：<strong>${mTasksCount}</strong> 筆</div>
+        <div>• 當月休假 / 備註標記：<strong>${mLeaveCount}</strong> 筆</div>
+        <div>• 當月其他費用申請：<strong>${mExpCount}</strong> 筆</div>
+        <div>• 當月表1～表3 手動自訂覆寫紀錄</div>
+      `;
+      $("clearMonthCheckLabel").textContent = `我已確認要清除 ${rocYear}年${month}月 的所有當月資料`;
+      $("clearMonthCodeLabel").textContent = `防誤觸驗證：請輸入當月月份數字「${month}」以解鎖清除鍵`;
+      codeInput.placeholder = `請輸入 ${month}`;
+      chk.checked = false;
+      codeInput.value = "";
+      btnConfirm.textContent = `🗑️ 確認清除 ${rocYear}年${month}月 資料`;
+      btnConfirm.disabled = true;
+      $("clearMonthModal").classList.add("open");
+    };
+
+    const close = () => {
+      $("clearMonthModal").classList.remove("open");
+    };
+
+    $("btnClearCurrentMonth").addEventListener("click", open);
+    if ($("btnOpenClearMonthFromSettings")) {
+      $("btnOpenClearMonthFromSettings").addEventListener("click", open);
+    }
+    $("btnCloseClearMonthModal").addEventListener("click", close);
+    $("btnCancelClearMonth").addEventListener("click", close);
+    $("clearMonthModal").addEventListener("click", (e) => {
+      if (e.target === $("clearMonthModal")) close();
     });
 
-    $("btnConfirmClearEverything").addEventListener("click", () => {
-      pushUndoSnapshot("清空全部資料");
-      db.tasks = [];
-      db.dayMeta = {};
-      db.otherExpenses = [];
-      db.students = [];
-      db.routes = [];
-      db.tableOverrides = { t1Rows: {}, t1CustomRows: [], t1Footers: {}, t2Cells: {}, t3Cells: {} };
+    chk.addEventListener("change", syncConfirmUnlock);
+    codeInput.addEventListener("input", syncConfirmUnlock);
+
+    btnConfirm.addEventListener("click", () => {
+      const ym = currentMonth;
+      const { rocYear, month } = parseYearMonth(ym);
+      const typedNum = parseInt((codeInput.value || "").trim(), 10);
+      if (!chk.checked || typedNum !== month) return;
+
+      pushUndoSnapshot(`清除 ${rocYear}年${month}月 資料`);
+
+      // 只清除當月任務、休假標記、其他費用與當月報表覆寫，不影響其他月份、學員名冊與路線庫
+      db.tasks = (db.tasks || []).filter((t) => !(t.date || "").startsWith(ym));
+
+      if (db.dayMeta) {
+        Object.keys(db.dayMeta).forEach((k) => {
+          if (k.startsWith(ym)) delete db.dayMeta[k];
+        });
+      }
+
+      db.otherExpenses = (db.otherExpenses || []).filter(
+        (e) => e.yearMonth !== ym && e.month !== ym && !(e.date || "").startsWith(ym)
+      );
+
+      if (db.tableOverrides) {
+        if (db.tableOverrides.t1Rows) {
+          Object.keys(db.tableOverrides.t1Rows).forEach((k) => {
+            if (k.startsWith(ym)) delete db.tableOverrides.t1Rows[k];
+          });
+        }
+        if (Array.isArray(db.tableOverrides.t1CustomRows)) {
+          db.tableOverrides.t1CustomRows = db.tableOverrides.t1CustomRows.filter((r) => r.month !== ym);
+        }
+        if (db.tableOverrides.t1Footers && db.tableOverrides.t1Footers[ym]) {
+          delete db.tableOverrides.t1Footers[ym];
+        }
+        if (db.tableOverrides.t2Cells) {
+          Object.keys(db.tableOverrides.t2Cells).forEach((k) => {
+            if (k.startsWith(ym)) delete db.tableOverrides.t2Cells[k];
+          });
+        }
+        if (db.tableOverrides.t3Cells) {
+          Object.keys(db.tableOverrides.t3Cells).forEach((k) => {
+            if (k.startsWith(ym)) delete db.tableOverrides.t3Cells[k];
+          });
+        }
+      }
+
       saveDatabase(db);
       close();
       clearAllFormInputsCleanly(false);
       renderAll();
-      switchTab("workbench");
-      showToast("🗑️ 已完全清空所有範例與預設路線，可從零開始建立！");
+      showToast(`🗑️ 已清除 ${rocYear}年${month}月 資料（若誤刪可按「↩ 回復上一步」復原）`);
     });
   }
 
@@ -2550,6 +2624,7 @@
       autoPmText: "",
       activeBg: "",
       activeFg: "",
+      dateBg: "",
       amBg: "",
       pmBg: "",
       extraBg: "#ffffff"
@@ -2566,6 +2641,7 @@
       modalState.autoPmText = autoSlot.pmText || "";
       modalState.activeBg = ov.customBg || "";
       modalState.activeFg = ov.customFg || "";
+      modalState.dateBg = ov.dateBg || "";
       modalState.amBg = ov.amBg || "";
       modalState.pmBg = ov.pmBg || "";
 
@@ -2578,12 +2654,20 @@
         curPmText = legacyLines.slice(1).join(" ") || "";
       }
 
-      $("cellCustomModalTitle").textContent = `📅 表2：${itemKey} 上午/下午區塊與顏色自訂`;
+      $("cellCustomModalTitle").textContent = `📅 表2：${itemKey} 日期/上午/下午區塊與顏色自訂`;
       $("btnT2QuickToggleLeave").textContent = meta.isLeave ? "🌿 取消休假 (目前為休假)" : "🌿 設為休假日";
       $("inputT2AmText").value = curAmText;
       $("inputT2PmText").value = curPmText;
 
       const syncT2ColorUi = () => {
+        $("inputT2DateBg").value = modalState.dateBg || db.settings.colors.calWorkBg || "#f7d0b3";
+        $("badgeT2DateBgState").textContent = modalState.dateBg ? modalState.dateBg : "跟隨整格";
+        $("badgeT2DateBgState").style.color = modalState.dateBg ? "#0f62fe" : "#475569";
+        renderSwatchDots("swatchesT2DateBg", BG_SWATCH_PALETTE, modalState.dateBg, (hex) => {
+          modalState.dateBg = hex;
+          syncT2ColorUi();
+        });
+
         $("inputT2AmBg").value = modalState.amBg || db.settings.colors.calExamBg || "#7030a0";
         $("badgeT2AmBgState").textContent = modalState.amBg ? modalState.amBg : "跟隨整格";
         $("badgeT2AmBgState").style.color = modalState.amBg ? "#0f62fe" : "#475569";
@@ -2618,6 +2702,8 @@
         });
       };
       syncT2ColorUi();
+      $("inputT2DateBg").oninput = (e) => { modalState.dateBg = e.target.value; syncT2ColorUi(); };
+      $("btnClearT2DateBg").onclick = () => { modalState.dateBg = ""; syncT2ColorUi(); };
       $("inputT2AmBg").oninput = (e) => { modalState.amBg = e.target.value; syncT2ColorUi(); };
       $("inputT2PmBg").oninput = (e) => { modalState.pmBg = e.target.value; syncT2ColorUi(); };
       $("btnClearT2AmBg").onclick = () => { modalState.amBg = ""; syncT2ColorUi(); };
@@ -2855,13 +2941,14 @@
         const prevOv = db.tableOverrides.t2Cells[itemKey] || {};
         const keepCustomSlots = slotsChanged || Boolean(prevOv.hasCustomSlots);
 
-        if (!keepCustomSlots && !modalState.activeBg && !modalState.activeFg && !modalState.amBg && !modalState.pmBg) {
+        if (!keepCustomSlots && !modalState.activeBg && !modalState.activeFg && !modalState.dateBg && !modalState.amBg && !modalState.pmBg) {
           delete db.tableOverrides.t2Cells[itemKey];
         } else {
           db.tableOverrides.t2Cells[itemKey] = {
             hasCustomSlots: keepCustomSlots,
             amText: keepCustomSlots ? amText : "",
             pmText: keepCustomSlots ? pmText : "",
+            dateBg: modalState.dateBg,
             amBg: modalState.amBg,
             pmBg: modalState.pmBg,
             customBg: modalState.activeBg,
@@ -3041,6 +3128,9 @@
     $("copyModal").classList.add("open");
   }
 
+  let currentPreviewDataUrl = "";
+  let currentPreviewFilename = "報表圖片.png";
+
   function bindImagePreviewModal() {
     $("btnClosePreviewModal").addEventListener("click", () => {
       $("imagePreviewModal").classList.remove("open");
@@ -3050,10 +3140,48 @@
         $("imagePreviewModal").classList.remove("open");
       }
     });
+    if ($("btnPreviewShareAgain")) {
+      $("btnPreviewShareAgain").addEventListener("click", async () => {
+        if (!currentPreviewDataUrl) return;
+        try {
+          const resp = await fetch(currentPreviewDataUrl);
+          const blob = await resp.blob();
+          if (navigator.canShare && typeof File === "function") {
+            const file = new File([blob], currentPreviewFilename, { type: "image/png" });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                files: [file],
+                title: currentPreviewFilename.replace(/\.png$/i, "")
+              });
+              return;
+            }
+          }
+          showToast("💡 請直接「長按下方圖片」➔ 選擇「儲存到照片」！");
+        } catch (err) {
+          if (!err || err.name !== "AbortError") {
+            showToast("💡 請直接「長按下方圖片」➔ 選擇「儲存到照片」！");
+          }
+        }
+      });
+    }
+    if ($("btnPreviewDownloadImg")) {
+      $("btnPreviewDownloadImg").addEventListener("click", () => {
+        if (!currentPreviewDataUrl) return;
+        const a = document.createElement("a");
+        a.href = currentPreviewDataUrl;
+        a.download = currentPreviewFilename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => document.body.removeChild(a), 200);
+        showToast("⬇️ 已開始下載高畫質圖片！");
+      });
+    }
   }
 
   function openImagePreviewModal(dataUrl, filename) {
-    $("previewModalTitle").textContent = `🖼️ ${filename.replace(/\.png$/i, "")}`;
+    currentPreviewDataUrl = dataUrl;
+    currentPreviewFilename = filename || "報表圖片.png";
+    $("previewModalTitle").textContent = `🖼️ ${currentPreviewFilename.replace(/\.png$/i, "")}`;
     $("previewModalImg").src = dataUrl;
     $("imagePreviewModal").classList.add("open");
   }
@@ -3939,9 +4067,14 @@
       pmIsBlue = pmText === "中彰";
     }
 
+    let dateBg = "";
     if (o.customBg) {
       baseBg = o.customBg;
       amBannerBg = "";
+    }
+    if (o.dateBg) {
+      dateBg = o.dateBg;
+      dateFg = o.customFg || getContrastTextColor(o.dateBg);
     }
     if (o.amBg) {
       amBannerBg = "";
@@ -3962,6 +4095,7 @@
 
     return {
       baseBg,
+      dateBg,
       dateFg,
       amBannerBg,
       amBg,
@@ -4007,7 +4141,9 @@
         const dateLabel = `${cell.month}/${cell.day}`;
         const slot = getTable2DaySlots(dayTasks, meta, ov);
 
-        const dateSlotBg = slot.amBannerBg ? `background-color:${escapeHtml(slot.amBannerBg)};` : "";
+        const dateSlotBg = slot.dateBg
+          ? `background-color:${escapeHtml(slot.dateBg)};`
+          : (slot.amBannerBg ? `background-color:${escapeHtml(slot.amBannerBg)};` : "");
         const amSlotBg = slot.amBannerBg
           ? `background-color:${escapeHtml(slot.amBannerBg)};`
           : (slot.amBg ? `background-color:${escapeHtml(slot.amBg)};` : "");
@@ -5610,16 +5746,7 @@
       db.settings.categoryIcons = { ...DEFAULT_CATEGORY_ICONS };
       saveDatabase(db);
       renderAll();
-      showToast("↺ 已恢復預設五大分類符號！");
-    });
-
-    $("btnReloadDemoData").addEventListener("click", () => {
-      if (!confirm("確定要重新載入 115年10月~11月 範例資料嗎？（目前資料將被範例覆蓋）")) return;
-      pushUndoSnapshot("重新載入範例資料");
-      db = createSampleDatabase();
-      saveDatabase(db);
-      setGlobalMonth("2026-10", true);
-      showToast("🔄 已重新載入 115年10~11月 完整範例資料！");
+      showToast("↺ 已恢復預設分類符號！");
     });
   }
 
@@ -5812,7 +5939,7 @@
             slot.amText ? escapeHtml(slot.amText) : "&nbsp;",
             slot.pmText ? escapeHtml(slot.pmText) : "&nbsp;"
           ];
-          const bg = slot.amBannerBg || slot.baseBg || "#ffffff";
+          const bg = slot.dateBg || slot.amBannerBg || slot.baseBg || "#ffffff";
           const fg = slot.dateFg || "#111111";
 
           rowsHtml += `<td style="border:1px solid #555; background:${bg}; color:${fg}; text-align:center; vertical-align:top; padding:6px; height:95px; width:115px; font-size:12pt;">${lines.join('<br style="mso-data-placement:same-cell;"/>')}</td>`;
@@ -5957,6 +6084,24 @@
         openImagePreviewModal
       );
     });
+
+    if ($("btnExportT4Png")) {
+      $("btnExportT4Png").addEventListener("click", () => {
+        const { rocYear, month } = parseYearMonth(currentMonth);
+        const canvas = window.ReportCanvasExporter.renderTable4Canvas({
+          rocYear,
+          month,
+          data: buildTable4Data(currentMonth),
+          icons: getCategoryIcons(),
+          colors: db.settings.colors || DEFAULT_COLORS
+        });
+        window.ReportCanvasExporter.shareOrPreviewCanvas(
+          canvas,
+          `表4_工時統計_${rocYear}年${month}月.png`,
+          openImagePreviewModal
+        );
+      });
+    }
   }
 
   document.addEventListener("DOMContentLoaded", init);
