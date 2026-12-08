@@ -1,5 +1,5 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v1.6.0)
+   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v1.6.2)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -755,13 +755,38 @@ function normalizeLoadedDb(parsed) {
     }
   };
 
+  const rawTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
+  // 自動修復舊版殘留或複製造成的錯位 customT3Text（例如陪考卻殘留航拍文字、或改時間後仍顯示舊時間）
+  const healedTasks = rawTasks.map((t) => {
+    if (!t || !t.customT3Text || !String(t.customT3Text).trim()) return t;
+    const ct = String(t.customT3Text).trim();
+    if (t.category === "exam") {
+      const names = (t.examinees || []).map((e) => (e && e.name ? e.name.trim() : "")).filter(Boolean);
+      const hasAnyExaminee = names.length > 0 && names.some((n) => ct.includes(n));
+      if (ct.includes("主手:") || ct.includes("副手:") || (names.length > 0 && !hasAnyExaminee)) {
+        return { ...t, customT3Text: "" };
+      }
+    } else if (t.category === "aerial") {
+      const expectedTime = `${t.startTime || ""}${t.endTime ? "~" + t.endTime : ""}`;
+      const firstLine = ct.split("\n")[0].trim();
+      if (expectedTime && /^\d{2}:\d{2}(~\d{2}:\d{2})?$/.test(firstLine) && firstLine !== expectedTime) {
+        return { ...t, customT3Text: "" };
+      }
+    } else if (t.category === "teaching") {
+      if (ct.includes("主手:") || ct.includes("副手:") || ct.includes("陪考教練_")) {
+        return { ...t, customT3Text: "" };
+      }
+    }
+    return t;
+  });
+
   const ov = parsed.tableOverrides || {};
   return {
     settings: mergedSettings,
     routes: Array.isArray(parsed.routes) ? parsed.routes : JSON.parse(JSON.stringify(DEFAULT_ROUTES)),
     students: Array.isArray(parsed.students) ? parsed.students : JSON.parse(JSON.stringify(DEFAULT_STUDENTS)),
     dayMeta: parsed.dayMeta || {},
-    tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+    tasks: healedTasks,
     otherExpenses: Array.isArray(parsed.otherExpenses) ? parsed.otherExpenses : [],
     tableOverrides: {
       t1Rows: ov.t1Rows || {},

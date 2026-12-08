@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.6.1";
+  const APP_VERSION = "1.6.2";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -367,8 +367,23 @@
     if (!ex) return "";
     const lvl = (ex.examLevel || "").trim();
     const mode = (ex.examMode || "").trim();
-    const extra = (ex.examExtra || "").trim();
+    let extra = (ex.examExtra || "").trim();
     if (lvl || mode || extra) {
+      // 避免補充欄重複出現已經選取的級別與模式 (含全形羅馬數字 Ⅰ 與 I 正規化)
+      if (extra && (lvl || mode)) {
+        const norm = (s) => String(s || "").replace(/Ⅰ/g, "I").replace(/\s+/g, "").toLowerCase();
+        const nExtra = norm(extra);
+        const nLvl = norm(lvl);
+        const modeShort = mode.replace("模式", "");
+        if (
+          nExtra === nLvl ||
+          nExtra === norm(`${lvl}(${mode})`) ||
+          nExtra === norm(`${lvl}(${modeShort})`) ||
+          (nLvl && nExtra.includes(nLvl) && modeShort && nExtra.includes(norm(modeShort)) && extra.length <= lvl.length + mode.length + 5)
+        ) {
+          extra = "";
+        }
+      }
       const parts = [];
       if (lvl) parts.push(lvl);
       if (mode && mode !== "不指定") parts.push(`(${mode})`);
@@ -2914,6 +2929,7 @@
           const cloned = JSON.parse(JSON.stringify(src));
           cloned.id = uid("task");
           cloned.date = targetDate;
+          cloned.customT3Text = "";
           if (
             cloned.hasTraffic &&
             cloned.routeMode !== "multistop" &&
@@ -2941,6 +2957,7 @@
       const cloned = JSON.parse(JSON.stringify(src));
       cloned.id = uid("task");
       cloned.date = targetDate;
+      cloned.customT3Text = "";
 
       if (
         cloned.hasTraffic &&
