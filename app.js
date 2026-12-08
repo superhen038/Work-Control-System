@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.5.1";
+  const APP_VERSION = "1.5.3";
 
   let db = loadDatabase();
   let currentMonth = "2026-10";
@@ -1713,7 +1713,12 @@
 
     $("btnToggleExpenseBox").addEventListener("click", () => {
       const box = $("otherExpenseManager");
-      box.style.display = box.style.display === "none" ? "block" : "none";
+      if (box) {
+        box.scrollIntoView({ behavior: "smooth", block: "start" });
+        setTimeout(() => {
+          if ($("expAmount")) $("expAmount").focus();
+        }, 250);
+      }
     });
     $("btnAddOtherExpense").addEventListener("click", handleAddOtherExpense);
 
@@ -3305,13 +3310,7 @@
     const midNote = t.trafficNote ? `<span class="t1-sub-note">${escapeHtml(t.trafficNote)}</span>` : `<span class="t1-sub-note"></span>`;
     return `
       <div class="t1-trip-block">
-        <div class="t1-route-line-aligned">
-          <span class="t1-pt-origin">${escapeHtml(t.origin)}</span>
-          <span class="t1-dash-bar"></span>
-          <span class="t1-pt-mid">${escapeHtml(t.destination)}</span>
-          <span class="t1-dash-bar"></span>
-          <span class="t1-pt-origin">${escapeHtml(t.origin)}</span>
-        </div>
+        <div class="t1-route-line-aligned">${escapeHtml(t.origin)}——${escapeHtml(t.destination)}——${escapeHtml(t.origin)}</div>
         <div class="t1-sub-line">
           <span class="t1-sub-km-l">${escapeHtml(leftBr)}</span>
           ${midNote}
@@ -3452,33 +3451,44 @@
   }
 
   function handleAddOtherExpense() {
-    const desc = $("expDesc").value.trim();
+    const category = ($("expCategory") && $("expCategory").value) || "其他費用";
+    const rawDesc = $("expDesc").value.trim();
+    const desc = rawDesc || category;
     const amount = parseFloat($("expAmount").value) || 0;
     const note = $("expNote").value.trim();
-    if (!desc || amount <= 0) {
-      showToast("請輸入其他費用說明與正確金額");
+    if (amount <= 0) {
+      showToast("請輸入正確的費用金額");
+      $("expAmount").focus();
       return;
     }
     pushUndoSnapshot(`新增其他費用 ${desc}`);
     db.otherExpenses.push({
       id: uid("exp"),
       yearMonth: currentMonth,
+      category,
       description: desc,
       amount,
       note
     });
-    $("expDesc").value = "";
     $("expAmount").value = "";
     $("expNote").value = "";
     saveDatabase(db);
     renderAll();
-    showToast("✅ 已新增本月其他申請費用！");
+    showToast(`✅ 已新增「${desc}」$${formatNum(amount)}！`);
+  }
+
+  function formatExpenseGroupLabel(e) {
+    const cat = (e.category || "").trim();
+    const desc = (e.description || "").trim();
+    if (!desc) return cat || "其他費用";
+    if (!cat || cat === "其他費用" || desc.includes(cat)) return desc;
+    return `${cat}-${desc}`;
   }
 
   function formatGroupedOtherExpensesLines(expenses) {
     const groups = new Map();
     (expenses || []).forEach((e) => {
-      const key = (e.description || "其他費用").trim();
+      const key = formatExpenseGroupLabel(e);
       if (!groups.has(key)) groups.set(key, []);
       const amt = formatNum(e.amount);
       const inv = (e.note || "").trim();
@@ -3512,14 +3522,17 @@
     const box = $("otherExpensesList");
     if (!box) return;
     if (expenses.length === 0) {
-      box.innerHTML = `<div style="font-size:0.83rem; color:var(--text-muted);">本月尚無其他代墊/停車費/運費申請項目。</div>`;
+      box.innerHTML = `<div style="font-size:0.83rem; color:var(--text-muted);">本月尚無其他費用申請項目（可於上方選取類別、填入金額與發票號碼新增）。</div>`;
       return;
     }
     box.innerHTML = expenses
       .map(
         (e) => `
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#f8fafc; border-radius:6px; margin-bottom:6px; font-size:0.86rem;">
-          <span><strong>${escapeHtml(e.description)}</strong> — ${formatNum(e.amount)}${e.note ? "(" + escapeHtml(e.note) + ")" : ""}</span>
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:6px; font-size:0.86rem; gap:8px;">
+          <span>
+            <span class="cat-badge other" style="margin-right:4px;">${escapeHtml(e.category || "其他費用")}</span>
+            <strong>${escapeHtml(e.description)}</strong> — <strong>$${formatNum(e.amount)}</strong>${e.note ? " (" + escapeHtml(e.note) + ")" : ""}
+          </span>
           <button type="button" class="btn btn-sm btn-danger" data-del-exp="${e.id}">刪除</button>
         </div>
       `

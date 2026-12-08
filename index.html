@@ -13,10 +13,10 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="format-detection" content="telephone=no" />
 
-  <link rel="manifest" href="./manifest.json?v=1.5.1" />
+  <link rel="manifest" href="./manifest.json?v=1.5.3" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.5.1" />
+  <link rel="stylesheet" href="./styles.css?v=1.5.3" />
 </head>
 <body>
   <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
@@ -41,7 +41,7 @@
           <img src="./icon-192.png" alt="C.執勤員管制" />
         </div>
         <div>
-          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.5.1</span></h1>
+          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill">v1.5.3</span></h1>
           <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆</p>
           <div class="creator-tag-mobile" style="margin-top:1px;">© 由 宮驍衛 製作</div>
         </div>
@@ -561,37 +561,50 @@
         </div>
       </div>
 
-      <!-- 本月其他申請費用管理區 -->
-      <div class="card no-print" id="otherExpenseManager" style="max-width:860px; margin:0 auto 14px; display:none;">
+      <div class="report-scroll-viewport" id="viewportTable1">
+        <div class="report-paper-t1" id="reportTable1Paper"></div>
+      </div>
+
+      <!-- 表1最下方常駐區塊：其他費用申請（類別 / 說明 / 金額 / 發票號碼） -->
+      <div class="card no-print" id="otherExpenseManager" style="max-width:860px; margin:16px auto 0;">
         <div class="card-header" style="margin-bottom:8px; padding-bottom:8px;">
-          <h3 class="card-title" style="font-size:0.95rem;">📦 本月其他代墊 / 停車費 / 運費與發票申請</h3>
+          <h3 class="card-title" style="font-size:0.98rem;">🧾 其他費用申請（停車費 / 住宿費 / 其他費用）</h3>
+          <span style="font-size:0.78rem; color:var(--text-muted);">新增後自動列入上方表1結算與總額</span>
         </div>
         <div style="font-size:0.79rem; color:var(--primary); font-weight:600; margin-bottom:10px;">
-          💡 相同項目名稱（如多筆「台中航拍停車費」）會自動合併於同一行以「、」串接並顯示發票號碼，金額自動加總至申請總費用！
+          💡 相同類別／項目名稱的多筆費用（如多筆停車費）會自動合併在同一行以「、」串接並顯示發票號碼！
         </div>
-        <div class="form-row-3" style="align-items:end; margin-bottom:10px;">
+        <div class="form-row" style="margin-bottom:8px;">
           <div class="form-group">
-            <label for="expDesc">費用項目名稱 *</label>
-            <input type="text" id="expDesc" class="form-control" placeholder="如：台中航拍停車費" />
+            <label for="expCategory">費用類別 *</label>
+            <select id="expCategory" class="form-control">
+              <option value="停車費">🅿️ 停車費</option>
+              <option value="住宿費">🏨 住宿費</option>
+              <option value="運費/維修">📦 運費 / 維修</option>
+              <option value="餐費/雜支">🍱 餐費 / 雜支</option>
+              <option value="其他費用">🧾 其他費用</option>
+            </select>
           </div>
+          <div class="form-group">
+            <label for="expDesc">項目說明（選填，留空自動帶入類別名稱）</label>
+            <input type="text" id="expDesc" class="form-control" placeholder="如：台中航拍停車費、台南出差住宿" />
+          </div>
+        </div>
+        <div class="form-row" style="align-items:end; margin-bottom:10px;">
           <div class="form-group">
             <label for="expAmount">金額 ($) *</label>
-            <input type="number" inputmode="numeric" id="expAmount" class="form-control" placeholder="90" />
+            <input type="number" inputmode="numeric" id="expAmount" class="form-control" placeholder="如：90" />
           </div>
-          <div class="form-group" style="display:flex; gap:6px; align-items:end;">
+          <div class="form-group" style="display:flex; gap:8px; align-items:end;">
             <div style="flex:1;">
               <label for="expNote">發票號碼 / 單號 (選填)</label>
               <input type="text" id="expNote" class="form-control" placeholder="如：GS-16219170" />
             </div>
-            <button type="button" class="btn btn-primary" id="btnAddOtherExpense">新增</button>
+            <button type="button" class="btn btn-primary" id="btnAddOtherExpense" style="white-space:nowrap;">+ 新增申請</button>
           </div>
         </div>
         <div class="quick-chips" id="otherExpQuickNames" style="margin-bottom:8px;"></div>
         <div id="otherExpensesList"></div>
-      </div>
-
-      <div class="report-scroll-viewport" id="viewportTable1">
-        <div class="report-paper-t1" id="reportTable1Paper"></div>
       </div>
     </section>
 
@@ -992,7 +1005,7 @@
         <!-- 4. 系統版本與版權宣告資訊 -->
         <div class="card" style="grid-column: 1 / -1; text-align:center; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
           <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:4px;">
-            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.5.1</span>
+            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.5.3</span>
           </div>
           <div style="font-size:0.9rem; font-weight:700; color:#334155; margin-bottom:10px;">
             版權宣告：© 2026 由 <strong>宮驍衛</strong> 製作 ｜ All Rights Reserved. 版權所有
@@ -1009,7 +1022,7 @@
   <footer class="app-footer">
     <div class="app-footer-inner">
       <div>
-        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.5.1</strong>
+        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.5.3</strong>
       </div>
       <div>
         © 2026 <span class="copyright-highlight">由 宮驍衛 製作</span> ｜ 版權所有 All Rights Reserved.
@@ -1407,8 +1420,8 @@
   <!-- 訊息提示 Toast -->
   <div class="toast-box" id="toastBox"></div>
 
-  <script src="./data.js?v=1.5.1"></script>
-  <script src="./canvas-export.js?v=1.5.1"></script>
-  <script src="./app.js?v=1.5.1"></script>
+  <script src="./data.js?v=1.5.3"></script>
+  <script src="./canvas-export.js?v=1.5.3"></script>
+  <script src="./app.js?v=1.5.3"></script>
 </body>
 </html>

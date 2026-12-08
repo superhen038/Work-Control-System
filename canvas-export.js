@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.5.1)
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.5.3)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -63,7 +63,9 @@ window.ReportCanvasExporter = (function () {
   function formatGroupedExpensesLines(expenses) {
     const groups = new Map();
     (expenses || []).forEach((e) => {
-      const key = (e.description || "其他費用").trim();
+      const cat = (e.category || "").trim();
+      const desc = (e.description || "").trim();
+      const key = !desc ? (cat || "其他費用") : (!cat || cat === "其他費用" || desc.includes(cat) ? desc : `${cat}-${desc}`);
       if (!groups.has(key)) groups.set(key, []);
       const amt = fmtNum(e.amount);
       const inv = (e.note || "").trim();
@@ -243,47 +245,19 @@ window.ReportCanvasExporter = (function () {
               ctx.fillStyle = "#1e293b";
               ctx.fillText(info.line2, x3 + 24, ty + 20);
             } else {
-              // 上行：精簡固定寬度區塊 (395px)，固定短線 (24px)，每列起訖與括號整齊對齊
-              const blockW = Math.min(395, colDesc - 28);
+              // 上行：自然緊湊文字 (鹿港——目的地——鹿港)，不拉出多餘空白
               const padL = x3 + 14;
-              const padR = padL + blockW;
-              const centerX = padL + blockW / 2;
-
               ctx.textAlign = "left";
-              ctx.fillText(info.origin, padL, ty);
-              const wOrigL = ctx.measureText(info.origin).width;
+              ctx.fillText(`${info.origin}——${info.destination}——${info.origin}`, padL, ty, colDesc - 24);
 
-              ctx.textAlign = "right";
-              ctx.fillText(info.origin, padR, ty);
-              const wOrigR = ctx.measureText(info.origin).width;
-
-              const dashW = 24;
-              const lLineStart = padL + wOrigL + 4;
-              const lLineEnd = lLineStart + dashW;
-              const rLineEnd = padR - wOrigR - 4;
-              const rLineStart = rLineEnd - dashW;
-
-              ctx.strokeStyle = "#111111";
-              ctx.lineWidth = 1.4;
-              ctx.beginPath();
-              ctx.moveTo(lLineStart, ty);
-              ctx.lineTo(lLineEnd, ty);
-              ctx.moveTo(rLineStart, ty);
-              ctx.lineTo(rLineEnd, ty);
-              ctx.stroke();
-
-              const maxDestW = Math.max(80, rLineStart - lLineEnd - 8);
-              ctx.textAlign = "center";
-              ctx.fillText(info.destination, centerX, ty, maxDestW);
-
-              // 下行：固定三欄對齊 (去程括號 | 備註置中 | 回程括號)
+              // 下行：固定三欄垂直對齊 (去程括號 | 備註置中 | 回程括號)
               ctx.fillStyle = "#1e293b";
               ctx.textAlign = "center";
-              ctx.fillText(info.leftBr, padL + 36, ty + 20);
+              ctx.fillText(info.leftBr, padL + 46, ty + 20);
               if (info.note) {
-                ctx.fillText(info.note, centerX, ty + 20, blockW - 148);
+                ctx.fillText(info.note, padL + 168, ty + 20, 170);
               }
-              ctx.fillText(info.rightBr, padR - 36, ty + 20);
+              ctx.fillText(info.rightBr, padL + 290, ty + 20);
               ctx.textAlign = "left";
             }
             ty += 46;

@@ -1274,43 +1274,25 @@ textarea.form-control {
   font-weight: 600;
 }
 
-/* 表1 上下對齊專用網格：精簡寬度 + 固定短橫線 (24px)，確保起迄點與下方 (km) 整齊對齊 */
+/* 表1 說明欄：上行自然緊湊 (鹿港——目的地——鹿港)，下行固定三欄垂直對齊 (去程 | 備註 | 回程) */
 .t1-trip-block {
-  max-width: 395px;
+  max-width: 100%;
 }
 
 .t1-route-line-aligned {
-  display: grid;
-  grid-template-columns: auto 24px 1fr 24px auto;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
+  display: block;
   font-weight: 600;
-}
-
-.t1-pt-origin {
   white-space: nowrap;
-}
-
-.t1-pt-mid {
-  white-space: nowrap;
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0 2px;
-}
-
-.t1-dash-bar {
-  width: 24px;
-  height: 1.5px;
-  background-color: #1e293b;
+  letter-spacing: 0;
 }
 
 .t1-sub-line {
   display: grid;
-  grid-template-columns: 72px 1fr 72px;
+  grid-template-columns: 64px 1fr 64px;
   align-items: center;
-  width: 100%;
+  width: 310px;
+  max-width: 100%;
+  margin-left: 14px;
   font-weight: 600;
   color: #1e293b;
   margin-top: 1px;
@@ -1324,7 +1306,8 @@ textarea.form-control {
 
 .t1-sub-note {
   text-align: center;
-  padding: 0 6px;
+  padding: 0 4px;
+  white-space: nowrap;
 }
 
 .t1-sub-km-r,
