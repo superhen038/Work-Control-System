@@ -1,15 +1,25 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.2)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.3)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.9.2";
+  const APP_VERSION = "1.9.3";
+
+  function getTodayYearMonth() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  }
+
+  function getTodayDateStr() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  }
 
   let db = loadDatabase();
-  let currentMonth = "2026-10";
+  let currentMonth = getTodayYearMonth();
   let currentCategory = "teaching";
   let activeTab = "workbench";
   let mobileWbView = "form";
@@ -589,10 +599,8 @@
     });
     updateUndoButtons();
 
-    if (db.tasks.length === 0 && (!db.tableOverrides || (db.tableOverrides.t1CustomRows || []).length === 0)) {
-      const now = new Date();
-      currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    }
+    // 每次開啟系統自動跳至目前真實當月份
+    currentMonth = getTodayYearMonth();
 
     setGlobalMonth(currentMonth, true);
     resetRoutePresetForm();
@@ -716,7 +724,7 @@
     if (resetDateInput && !$("editTaskId").value) {
       const curDateVal = $("inputDate").value;
       if (!curDateVal || !curDateVal.startsWith(ym)) {
-        $("inputDate").value = `${ym}-01`;
+        $("inputDate").value = ym === getTodayYearMonth() ? getTodayDateStr() : `${ym}-01`;
         updateDateWeekdayHint();
       }
     }
@@ -1115,7 +1123,8 @@
     $("btnSubmitForm").textContent = "✅ 確定新增登錄";
     $("btnResetForm").style.display = "none";
 
-    $("inputDate").value = keepDate && prevDate ? prevDate : `${currentMonth}-01`;
+    const defaultDateForMonth = currentMonth === getTodayYearMonth() ? getTodayDateStr() : `${currentMonth}-01`;
+    $("inputDate").value = keepDate && prevDate ? prevDate : defaultDateForMonth;
     updateDateWeekdayHint();
 
     $("inputStartTime").value = "";
