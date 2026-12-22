@@ -2043,7 +2043,8 @@ textarea.form-control {
 
   .report-paper-t1,
   .report-paper-cal,
-  .report-paper-t3 {
+  .report-paper-t3,
+  .report-paper-t4 {
     box-shadow: none !important;
     padding: 0 !important;
     transform: none !important;

@@ -1,12 +1,12 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.3)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.4)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.9.3";
+  const APP_VERSION = "1.9.4";
 
   function getTodayYearMonth() {
     const now = new Date();
@@ -564,6 +564,10 @@
 
   // ================= 初始化 =================
   function init() {
+    window.onStorageSaveError = () => {
+      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
+    };
+
     applyThemeColors();
     registerServiceWorker();
     initIosInstallBanner();
@@ -859,7 +863,9 @@
           });
         }
         if (Array.isArray(db.tableOverrides.t1CustomRows)) {
-          db.tableOverrides.t1CustomRows = db.tableOverrides.t1CustomRows.filter((r) => r.month !== ym);
+          db.tableOverrides.t1CustomRows = db.tableOverrides.t1CustomRows.filter(
+            (r) => r.yearMonth !== ym && r.month !== ym
+          );
         }
         if (db.tableOverrides.t1Footers && db.tableOverrides.t1Footers[ym]) {
           delete db.tableOverrides.t1Footers[ym];
@@ -1877,7 +1883,11 @@
             $("customTaskColorWrap").style.display = "none";
           }
           saveDatabase(db);
-          applyThemeColors();
+          window.onStorageSaveError = () => {
+      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
+    };
+
+    applyThemeColors();
           renderTable3();
         };
         inp.addEventListener("input", (e) => updateBlockColor(e.target.value));
@@ -2483,7 +2493,11 @@
 
     const closeAndCommit = () => {
       saveDatabase(db);
-      applyThemeColors();
+      window.onStorageSaveError = () => {
+      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
+    };
+
+    applyThemeColors();
       renderAll();
       modal.classList.remove("open");
     };
@@ -2500,7 +2514,11 @@
         db.settings.colors = { ...preset };
         syncPickersFromDb();
         saveDatabase(db);
-        applyThemeColors();
+        window.onStorageSaveError = () => {
+      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
+    };
+
+    applyThemeColors();
         renderAll();
         showToast("🎨 已立即套用主題配色！");
       });
@@ -2511,7 +2529,11 @@
       if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
       db.settings.colors[inp.dataset.colorKey] = inp.value;
       saveDatabase(db);
-      applyThemeColors();
+      window.onStorageSaveError = () => {
+      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
+    };
+
+    applyThemeColors();
       renderTable1();
       renderTable2();
       renderTable3();
@@ -2533,7 +2555,11 @@
       db.settings.colors = { ...DEFAULT_COLORS };
       syncPickersFromDb();
       saveDatabase(db);
-      applyThemeColors();
+      window.onStorageSaveError = () => {
+      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
+    };
+
+    applyThemeColors();
       renderAll();
       showToast("↺ 已還原預設報表顏色！");
     });
@@ -3244,6 +3270,10 @@
 
   // ================= 總渲染協調器 =================
   function renderAll() {
+    window.onStorageSaveError = () => {
+      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
+    };
+
     applyThemeColors();
     applyCategoryIcons();
     refreshClassTypeDropdowns(false);
@@ -6091,7 +6121,11 @@
         if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
         db.settings.colors.t4TrafficBg = e.target.value || DEFAULT_COLORS.t4TrafficBg;
         saveDatabase(db);
-        applyThemeColors();
+        window.onStorageSaveError = () => {
+      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
+    };
+
+    applyThemeColors();
       };
       $("inputT4TrafficBg").addEventListener("input", handleT4TrafficColor);
       $("inputT4TrafficBg").addEventListener("change", () => {

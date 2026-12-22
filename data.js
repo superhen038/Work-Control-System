@@ -1,5 +1,5 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v1.9.3)
+   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v1.9.4)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -819,7 +819,12 @@ function loadDatabase() {
 function saveDatabase(db) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    return true;
   } catch (err) {
     console.error("儲存資料至 localStorage 失敗：", err);
+    if (typeof window !== "undefined" && typeof window.onStorageSaveError === "function") {
+      window.onStorageSaveError(err);
+    }
+    return false;
   }
 }
