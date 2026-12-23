@@ -1,12 +1,92 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.4)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.5)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.9.4";
+  const APP_VERSION = "1.9.5";
+
+  const VERSION_CHANGELOG = [
+    {
+      version: "v1.9.5",
+      date: "2026-12-24",
+      items: [
+        "新增「📋 版本修正紀錄」視窗，點擊頂部版本標籤、設定頁或頁尾即可隨時查閱歷次更新項目。"
+      ]
+    },
+    {
+      version: "v1.9.4",
+      date: "2026-12-22",
+      items: [
+        "修正「🗑️ 清除當月資料」時漏刪手動新增表1列（t1CustomRows）的問題。",
+        "補齊表4（工時統計）的列印樣式，解決手機縮放狀態下列印可能維持縮小比例的問題。",
+        "新增本機儲存（localStorage）空間不足或無痕模式寫入失敗時的畫面警告提示。",
+        "優化 Service Worker 離線快取策略，加入 2.5 秒弱網逾時備援，飛場無訊號時開啟更流暢。"
+      ]
+    },
+    {
+      version: "v1.9.3",
+      date: "2026-12-09",
+      items: [
+        "每次開啟系統自動跳至目前真實當月份，且當月新增登錄日期預設帶入今天。"
+      ]
+    },
+    {
+      version: "v1.9.2",
+      date: "2026-12-09",
+      items: [
+        "表2（簡明任務休假月曆）單格「日期 / 上午 / 下午」三區塊皆支援各自獨立編輯底色與文字顏色，並同步至圖片匯出與 Excel。"
+      ]
+    },
+    {
+      version: "v1.9.1",
+      date: "2026-12-09",
+      items: [
+        "表2「日期區塊（第1格）」新增獨立底色編輯功能；同步修正「清除當月資料」對其他費用 yearMonth 欄位的過濾。"
+      ]
+    },
+    {
+      version: "v1.9.0",
+      date: "2026-12-09",
+      items: [
+        "表1～表4 全部支援 iPhone 15 Pro「📱 一頁全覽」自動等比例縮放與「📸 存照片 / 分享」高畫質圖片匯出。",
+        "移除「10月範例 / 11月範例」按鈕，將「清除範例」改為「🗑️ 清除當月資料」並加入勾選＋輸入月份數字雙重防誤觸機制。"
+      ]
+    },
+    {
+      version: "v1.8.0",
+      date: "2026-12-08",
+      items: [
+        "表4「交通往返」與「本月總工時」拆分為兩張獨立統計卡片（共 6 張），且圖示全部支援自訂（含手機內建符號）。",
+        "表4「交通往返」整欄支援自訂底色；表頭連動系統自訂符號；月工時總計下方新增手機易讀欄位對照列。"
+      ]
+    },
+    {
+      version: "v1.7.0 ~ v1.7.2",
+      date: "2026-12-08",
+      items: [
+        "新增「⏱️ 表4：工時統計表（週工時 & 月工時）」，依航拍、教學、陪考、其他與交通往返分開統計並支援 Excel 匯出。",
+        "陪考模式精簡為「定位」與「姿態」；移除表3多餘小圖示，並支援點擊色塊直接修改顏色。"
+      ]
+    },
+    {
+      version: "v1.6.0 ~ v1.6.2",
+      date: "2026-12-06 ~ 12-08",
+      items: [
+        "將「👥 學員名冊與詳細資料建檔」獨立拉出至頂部與手機底部主選單，支援完整欄位、Enter 換行/跳欄、姓名搜尋及連動陪考紀錄。",
+        "修復跨類別編輯或複製任務時 customT3Text 殘留造成表3顯示不符的問題。"
+      ]
+    },
+    {
+      version: "v1.5.0 ~ v1.5.5",
+      date: "2026-12-05",
+      items: [
+        "新增表1說明統一靠左對齊與往返公里數對齊底線下方；新增教學色塊快速選色與自由自訂各表表頭、底色。"
+      ]
+    }
+  ];
 
   function getTodayYearMonth() {
     const now = new Date();
@@ -583,6 +663,7 @@
     bindExportEvents();
     bindCopyModalEvents();
     bindImagePreviewModal();
+    bindChangelogModal();
 
     $("btnForceRefreshApp").addEventListener("click", forceUpdateAndReload);
     $("btnFooterForceUpdate").addEventListener("click", forceUpdateAndReload);
@@ -3258,6 +3339,36 @@
         showToast("⬇️ 已開始下載高畫質圖片！");
       });
     }
+  }
+
+  function openChangelogModal() {
+    const body = $("changelogListBody");
+    if (body) {
+      body.innerHTML = VERSION_CHANGELOG.map((entry, idx) => `
+        <div style="background:${idx === 0 ? "#eff6ff" : "#f8fafc"}; border:1px solid ${idx === 0 ? "#bfdbfe" : "#e2e8f0"}; border-radius:10px; padding:11px 14px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <strong style="font-size:0.95rem; color:${idx === 0 ? "#1d4ed8" : "#0f172a"};">${escapeHtml(entry.version)}${idx === 0 ? "（目前版本）" : ""}</strong>
+            <span style="font-size:0.78rem; color:#64748b; font-weight:600;">${escapeHtml(entry.date)}</span>
+          </div>
+          <ul style="margin:0; padding-left:18px; font-size:0.84rem; color:#334155; line-height:1.55;">
+            ${entry.items.map((it) => `<li>${escapeHtml(it)}</li>`).join("")}
+          </ul>
+        </div>
+      `).join("");
+    }
+    $("changelogModal").classList.add("open");
+  }
+
+  function bindChangelogModal() {
+    const close = () => $("changelogModal").classList.remove("open");
+    if ($("btnHeaderVersionPill")) $("btnHeaderVersionPill").addEventListener("click", openChangelogModal);
+    if ($("btnOpenChangelog")) $("btnOpenChangelog").addEventListener("click", openChangelogModal);
+    if ($("btnFooterChangelog")) $("btnFooterChangelog").addEventListener("click", openChangelogModal);
+    $("btnCloseChangelogModal").addEventListener("click", close);
+    $("btnOkChangelogModal").addEventListener("click", close);
+    $("changelogModal").addEventListener("click", (e) => {
+      if (e.target === $("changelogModal")) close();
+    });
   }
 
   function openImagePreviewModal(dataUrl, filename) {
