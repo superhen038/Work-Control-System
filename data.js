@@ -1,5 +1,5 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v2.0.2)
+   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v2.0.3)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -103,6 +103,16 @@ const DEFAULT_HEADERS = {
   t2TitleTemplate: "無人機任務休假日 {西元年}_{民國年}_{月}月",
   t3TitleTemplate: "無人機任務&采羽取毛 {西元年}_{民國年}_{月}月",
   monthCustomTitles: {}
+};
+
+const DEFAULT_CLASS_TYPE_COLORS = {
+  "團體班": "#f59e0b",
+  "團體班經濟班": "#fb923c",
+  "團體班 (經濟)": "#fb923c",
+  "1V1班": "#0284c7",
+  "1v1": "#0284c7",
+  "1V1eco班": "#10b981",
+  "1v1 (ECO)": "#10b981"
 };
 
 const DEFAULT_SETTINGS = {
@@ -747,6 +757,7 @@ function normalizeLoadedDb(parsed) {
     ...DEFAULT_SETTINGS,
     ...s,
     classTypes: Array.isArray(s.classTypes) && s.classTypes.length > 0 ? s.classTypes : [...CLASS_TYPES],
+    classTypeColors: { ...DEFAULT_CLASS_TYPE_COLORS, ...(s.classTypeColors || {}) },
     examLevels: Array.isArray(s.examLevels) && s.examLevels.length > 0 ? s.examLevels : [...DEFAULT_EXAM_LEVELS],
     examModes: Array.isArray(s.examModes) && s.examModes.length > 0 ? s.examModes : [...DEFAULT_EXAM_MODES],
     examClassDisplayMode: s.examClassDisplayMode || "short",

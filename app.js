@@ -1,15 +1,23 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v2.0.2)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v2.0.3)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "2.0.2";
+  const APP_VERSION = "2.0.3";
   const WHATS_NEW_DISMISSED_KEY = "drone_dispatch_whats_new_dismissed_ver";
 
   const VERSION_CHANGELOG = [
+    {
+      version: "v2.0.3",
+      date: "2026-12-25",
+      items: [
+        "在「⚙️ 路線庫與設定 ➔ 🎓 自訂教學 / 陪考班別選項」新增各班別專屬顏色選色器，新增班別時也可直接指定顏色。",
+        "修改班別顏色會即時連動至「👥 學員名冊」清單中對應學員的班別標籤底色、對比字色與卡片左側色條。"
+      ]
+    },
     {
       version: "v2.0.2",
       date: "2026-12-25",
@@ -432,6 +440,20 @@
     return db.settings && Array.isArray(db.settings.classTypes) && db.settings.classTypes.length > 0
       ? db.settings.classTypes
       : CLASS_TYPES;
+  }
+
+  function getClassTypeColor(classType) {
+    const key = String(classType || "").trim();
+    const map = (db.settings && db.settings.classTypeColors) || {};
+    if (key && map[key]) return map[key];
+    if (key && DEFAULT_CLASS_TYPE_COLORS[key]) return DEFAULT_CLASS_TYPE_COLORS[key];
+    // 常見舊名稱智慧對應
+    const lower = key.toLowerCase();
+    if (lower.includes("eco")) return map["1v1 (ECO)"] || "#10b981";
+    if (lower.includes("1v1")) return map["1v1"] || "#0284c7";
+    if (lower.includes("經濟")) return map["團體班 (經濟)"] || "#fb923c";
+    if (lower.includes("團")) return map["團體班"] || "#f59e0b";
+    return "#f59e0b";
   }
 
   function buildClassTypeOptionsHtml(selectedVal, allowLegacy = false) {
@@ -5506,8 +5528,10 @@
           ? s.ownedLicenses.map((l) => `<span class="st-lic-badge">${escapeHtml(l)}</span>`).join("")
           : `<span style="color:#94a3b8;">未填寫</span>`;
 
+        const clsBg = getClassTypeColor(s.classType);
+        const clsFg = getContrastTextColor(clsBg);
         const metaTags = [
-          s.classType ? `<span class="cat-badge teaching">${escapeHtml(s.classType)}</span>` : "",
+          s.classType ? `<span class="cat-badge" style="background:${escapeHtml(clsBg)}; color:${escapeHtml(clsFg)};">${escapeHtml(s.classType)}</span>` : "",
           s.defaultArea ? `<span>📍 ${escapeHtml(s.defaultArea)}</span>` : "",
           s.age ? `<span>🎂 ${escapeHtml(s.age)}歲</span>` : "",
           s.occupation ? `<span>💼 ${escapeHtml(s.occupation)}</span>` : "",
@@ -5517,7 +5541,7 @@
           .join("");
 
         return `
-          <div class="student-crm-card">
+          <div class="student-crm-card" style="border-left:4px solid ${escapeHtml(clsBg)};">
             <div class="student-crm-head">
               <div>
                 <div class="student-crm-name">${escapeHtml(s.name)}</div>
@@ -5757,20 +5781,42 @@
       })
     );
 
-    // 渲染客製化教學 / 陪考班別標籤
+    // 渲染客製化教學 / 陪考班別標籤（含自訂顏色，即時連動學員名冊）
     const classWrap = $("classTypesTags");
     if (classWrap) {
       const classes = getClassTypesList();
       classWrap.innerHTML = classes
-        .map(
-          (cl, idx) => `
-          <span class="chip-btn" style="cursor:default; display:inline-flex; align-items:center; gap:6px; padding:4px 10px;">
-            <span>${escapeHtml(cl)}</span>
-            <button type="button" data-del-cltype="${idx}" style="border:none; background:none; color:#dc2626; font-weight:800; cursor:pointer; padding:0 2px;" title="移除此班別">✕</button>
+        .map((cl, idx) => {
+          const clColor = getClassTypeColor(cl);
+          const clFg = getContrastTextColor(clColor);
+          return `
+          <span class="chip-btn" style="cursor:default; display:inline-flex; align-items:center; gap:6px; padding:4px 10px; background:${escapeHtml(clColor)}; color:${escapeHtml(clFg)}; border-color:${escapeHtml(clColor)};">
+            <input type="color" data-class-color-idx="${idx}" value="${escapeHtml(clColor)}" title="點此修改「${escapeHtml(cl)}」班別顏色（同步連動學員名冊）" style="width:20px; height:20px; border:1.5px solid rgba(255,255,255,0.85); border-radius:4px; padding:0; background:transparent; cursor:pointer;" />
+            <span style="font-weight:700;">${escapeHtml(cl)}</span>
+            <button type="button" data-del-cltype="${idx}" style="border:none; background:rgba(255,255,255,0.82); color:#dc2626; font-weight:800; cursor:pointer; padding:0 4px; border-radius:4px; line-height:1.2;" title="移除此班別">✕</button>
           </span>
-        `
-        )
+        `;
+        })
         .join("");
+      classWrap.querySelectorAll("[data-class-color-idx]").forEach((inp) => {
+        const i = Number(inp.dataset.classColorIdx);
+        const clName = classes[i];
+        inp.addEventListener("input", () => {
+          if (!db.settings.classTypeColors) db.settings.classTypeColors = { ...DEFAULT_CLASS_TYPE_COLORS };
+          db.settings.classTypeColors[clName] = inp.value;
+          const chip = inp.closest(".chip-btn");
+          if (chip) {
+            chip.style.background = inp.value;
+            chip.style.borderColor = inp.value;
+            chip.style.color = getContrastTextColor(inp.value);
+          }
+          saveDatabase(db);
+          renderStudentsTab();
+        });
+        inp.addEventListener("change", () => {
+          showToast(`🎨 已更新「${clName}」班別顏色並連動學員名冊！`);
+        });
+      });
       classWrap.querySelectorAll("[data-del-cltype]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const i = Number(btn.dataset.delCltype);
@@ -6046,20 +6092,25 @@
       pushUndoSnapshot(`新增班別 ${val}`);
       cur.push(val);
       db.settings.classTypes = cur;
+      if (!db.settings.classTypeColors) db.settings.classTypeColors = { ...DEFAULT_CLASS_TYPE_COLORS };
+      db.settings.classTypeColors[val] = ($("newClassTypeColor") && $("newClassTypeColor").value) || "#0284c7";
       $("newClassTypeInput").value = "";
       saveDatabase(db);
       refreshClassTypeDropdowns();
       renderSettingsTab();
+      renderStudentsTab();
       showToast(`✅ 已新增班別「${val}」`);
     });
 
     $("btnResetClassTypes").addEventListener("click", () => {
       pushUndoSnapshot("恢復預設班別");
       db.settings.classTypes = [...CLASS_TYPES];
+      db.settings.classTypeColors = { ...DEFAULT_CLASS_TYPE_COLORS };
       saveDatabase(db);
       refreshClassTypeDropdowns(false);
       renderSettingsTab();
-      showToast("↺ 已恢復預設班別清單");
+      renderStudentsTab();
+      showToast("↺ 已恢復預設班別與顏色清單");
     });
 
     $("newClassTypeInput").addEventListener("keydown", (e) => {
