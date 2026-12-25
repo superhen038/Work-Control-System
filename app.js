@@ -1,15 +1,22 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v2.0.0)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v2.0.1)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "2.0.0";
+  const APP_VERSION = "2.0.1";
   const WHATS_NEW_DISMISSED_KEY = "drone_dispatch_whats_new_dismissed_ver";
 
   const VERSION_CHANGELOG = [
+    {
+      version: "v2.0.1",
+      date: "2026-12-25",
+      items: [
+        "修改五大分類按鈕（1.航拍 / 2.教學 / 3.陪考 / 4.其他 / 5.休假）自訂顏色時，同步即時連動更新右側「📋 當月已登錄明細」的分類標籤、休假日標題列，以及上方統計摘要卡色條。"
+      ]
+    },
     {
       version: "v2.0.0",
       date: "2026-12-25",
@@ -596,21 +603,28 @@
       $("inputT4TrafficBg").value = c.t4TrafficBg || "#e0f2fe";
     }
 
-    // 五大分類按鈕自訂底色與自動對比字色
+    // 五大分類按鈕自訂底色與自動對比字色（同步連動已登錄明細標籤、休假標題列與摘要卡色條）
     const catBtnMap = [
-      { key: "catBtnAerialBg", css: "aerial", defActiveBg: "#e0f2fe", defActiveFg: "#0284c7" },
-      { key: "catBtnTeachingBg", css: "teaching", defActiveBg: "#fef3c7", defActiveFg: "#b45309" },
-      { key: "catBtnExamBg", css: "exam", defActiveBg: "#f3e8ff", defActiveFg: "#7c3aed" },
-      { key: "catBtnOtherBg", css: "other", defActiveBg: "#f1f5f9", defActiveFg: "#1e293b" },
-      { key: "catBtnLeaveBg", css: "leave", defActiveBg: "#ecfccb", defActiveFg: "#3f6212" }
+      { key: "catBtnAerialBg", css: "aerial", defActiveBg: "#e0f2fe", defActiveFg: "#0284c7", defBadgeBg: "#0284c7" },
+      { key: "catBtnTeachingBg", css: "teaching", defActiveBg: "#fef3c7", defActiveFg: "#b45309", defBadgeBg: "#f59e0b" },
+      { key: "catBtnExamBg", css: "exam", defActiveBg: "#f3e8ff", defActiveFg: "#7c3aed", defBadgeBg: "#7c3aed" },
+      { key: "catBtnOtherBg", css: "other", defActiveBg: "#f1f5f9", defActiveFg: "#1e293b", defBadgeBg: "#64748b" },
+      { key: "catBtnLeaveBg", css: "leave", defActiveBg: "#ecfccb", defActiveFg: "#3f6212", defBadgeBg: "#65a30d" }
     ];
-    catBtnMap.forEach(({ key, css, defActiveBg, defActiveFg }) => {
+    catBtnMap.forEach(({ key, css, defActiveBg, defActiveFg, defBadgeBg }) => {
       const hex = c[key] || "#f8fafc";
       const isCustom = hex.toLowerCase() !== "#f8fafc";
+      const contrastFg = getContrastTextColor(hex);
       root.setProperty(`--cat-btn-${css}-bg`, hex);
-      root.setProperty(`--cat-btn-${css}-fg`, isCustom ? getContrastTextColor(hex) : "#475569");
+      root.setProperty(`--cat-btn-${css}-fg`, isCustom ? contrastFg : "#475569");
       root.setProperty(`--cat-btn-${css}-active-bg`, isCustom ? hex : defActiveBg);
-      root.setProperty(`--cat-btn-${css}-active-fg`, isCustom ? getContrastTextColor(hex) : defActiveFg);
+      root.setProperty(`--cat-btn-${css}-active-fg`, isCustom ? contrastFg : defActiveFg);
+      root.setProperty(`--cat-badge-${css}-bg`, isCustom ? hex : defBadgeBg);
+      root.setProperty(`--cat-badge-${css}-fg`, isCustom ? contrastFg : "#ffffff");
+      if (css === "leave") {
+        root.setProperty("--cat-leave-header-bg", isCustom ? hex : "#ecfccb");
+        root.setProperty("--cat-leave-header-fg", isCustom ? contrastFg : "#365314");
+      }
     });
     document.querySelectorAll("[data-cat-btn-color]").forEach((inp) => {
       const k = inp.dataset.catBtnColor;

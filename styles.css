@@ -335,10 +335,10 @@ textarea {
   border-left: 4px solid var(--primary);
 }
 
-.stat-card.aerial { border-left-color: var(--cat-aerial); }
-.stat-card.teaching { border-left-color: var(--cat-teaching); }
-.stat-card.exam { border-left-color: var(--cat-exam); }
-.stat-card.leave { border-left-color: var(--cat-leave); }
+.stat-card.aerial { border-left-color: var(--cat-badge-aerial-bg, var(--cat-aerial)); }
+.stat-card.teaching { border-left-color: var(--cat-badge-teaching-bg, var(--cat-teaching)); }
+.stat-card.exam { border-left-color: var(--cat-badge-exam-bg, var(--cat-exam)); }
+.stat-card.leave { border-left-color: var(--cat-badge-leave-bg, var(--cat-leave)); }
 .stat-card.traffic { border-left-color: #0d9488; }
 
 .stat-label {
@@ -1140,8 +1140,8 @@ textarea.form-control {
 }
 
 .record-day-header.is-leave {
-  background: #ecfccb;
-  color: #365314;
+  background: var(--cat-leave-header-bg, #ecfccb);
+  color: var(--cat-leave-header-fg, #365314);
 }
 
 .record-item {
@@ -1166,11 +1166,11 @@ textarea.form-control {
   white-space: nowrap;
 }
 
-.cat-badge.aerial { background: var(--cat-aerial); color: #fff; }
-.cat-badge.teaching { background: #f59e0b; color: #fff; }
-.cat-badge.exam { background: var(--cat-exam); color: #fff; }
-.cat-badge.other { background: #64748b; color: #fff; }
-.cat-badge.leave { background: #65a30d; color: #fff; }
+.cat-badge.aerial { background: var(--cat-badge-aerial-bg, var(--cat-aerial)); color: var(--cat-badge-aerial-fg, #fff); }
+.cat-badge.teaching { background: var(--cat-badge-teaching-bg, #f59e0b); color: var(--cat-badge-teaching-fg, #fff); }
+.cat-badge.exam { background: var(--cat-badge-exam-bg, var(--cat-exam)); color: var(--cat-badge-exam-fg, #fff); }
+.cat-badge.other { background: var(--cat-badge-other-bg, #64748b); color: var(--cat-badge-other-fg, #fff); }
+.cat-badge.leave { background: var(--cat-badge-leave-bg, #65a30d); color: var(--cat-badge-leave-fg, #fff); }
 
 .record-main {
   flex: 1;
