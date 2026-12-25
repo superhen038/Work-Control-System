@@ -1,15 +1,31 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.7)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.9)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.9.7";
+  const APP_VERSION = "1.9.9";
   const WHATS_NEW_DISMISSED_KEY = "drone_dispatch_whats_new_dismissed_ver";
 
   const VERSION_CHANGELOG = [
+    {
+      version: "v1.9.9",
+      date: "2026-12-25",
+      items: [
+        "航拍與交通的「補充說明」欄位統一皆不會顯示於表1～表4報表中，僅保留於登錄表單與當月明細中備查與搜尋。",
+        "「1.航拍」區塊「案名 / 任務內容」右側的「☑️ 顯示於表3」改為控制該筆航拍任務是否顯示於表3詳細月曆。"
+      ]
+    },
+    {
+      version: "v1.9.8",
+      date: "2026-12-25",
+      items: [
+        "調整「1.航拍」區塊中的「☑️ 顯示於表3」勾選框位置至「案名 / 任務內容」右側。",
+        "移除交通區塊的「顯示於表1」勾選框，交通補充說明僅保留於登錄表單與當月明細備查，維持表1版面簡潔。"
+      ]
+    },
     {
       version: "v1.9.7",
       date: "2026-12-25",
@@ -1218,7 +1234,6 @@
     $("trafficEtag").value = "";
     $("trafficNote").value = "";
     if ($("trafficExtraNote")) $("trafficExtraNote").value = "";
-    if ($("chkTrafficNoteShowT1")) $("chkTrafficNoteShowT1").checked = true;
     $("chkClaimKm").checked = true;
     $("chkHideBracketKm").checked = false;
     $("sameDayTrafficHint").style.display = "none";
@@ -2218,7 +2233,7 @@
       hideBracketKm: routeData.kmNotCounted ? true : $("chkHideBracketKm").checked,
       trafficNote: $("trafficNote").value.trim(),
       trafficExtraNote: $("trafficExtraNote") ? $("trafficExtraNote").value.trim() : "",
-      trafficNoteShowT1: $("chkTrafficNoteShowT1") ? $("chkTrafficNoteShowT1").checked : true,
+      trafficNoteShowT1: false,
       customBg: $("chkUseCustomTaskColor").checked ? $("inputCustomTaskBg").value : "",
       customFg: $("chkUseCustomTaskColor").checked ? $("inputCustomTaskFg").value : "",
       // 從完整表單儲存時清空舊的 customT3Text，確保表3 100% 依最新表單類別與內容顯示
@@ -2235,7 +2250,7 @@
       const firstLine = projectName.split("\n")[0].trim();
       baseRecord.projectName = projectName;
       baseRecord.aerialExtraNote = $("aerialExtraNote") ? $("aerialExtraNote").value.trim() : "";
-      baseRecord.aerialNoteShowT3 = $("chkAerialNoteShowT3") ? $("chkAerialNoteShowT3").checked : true;
+      baseRecord.showOnTable3 = $("chkAerialNoteShowT3") ? $("chkAerialNoteShowT3").checked : true;
       baseRecord.pilotMain = $("aerialPilotMain").value.trim();
       baseRecord.pilotSub = $("aerialPilotSub").value.trim();
       baseRecord.shortLocation = $("aerialShortLoc").value.trim() || firstLine.slice(0, 2);
@@ -2390,7 +2405,7 @@
     if (t.category === "aerial") {
       $("aerialProjectName").value = t.projectName || "";
       if ($("aerialExtraNote")) $("aerialExtraNote").value = t.aerialExtraNote || "";
-      if ($("chkAerialNoteShowT3")) $("chkAerialNoteShowT3").checked = t.aerialNoteShowT3 !== false;
+      if ($("chkAerialNoteShowT3")) $("chkAerialNoteShowT3").checked = t.showOnTable3 !== false;
       $("aerialPilotMain").value = t.pilotMain || "";
       $("aerialPilotSub").value = t.pilotSub || "";
       $("aerialShortLoc").value = t.shortLocation || "";
@@ -2454,7 +2469,6 @@
     $("trafficEtag").value = t.etag ?? 0;
     $("trafficNote").value = t.trafficNote || "";
     if ($("trafficExtraNote")) $("trafficExtraNote").value = t.trafficExtraNote || "";
-    if ($("chkTrafficNoteShowT1")) $("chkTrafficNoteShowT1").checked = t.trafficNoteShowT1 !== false;
     $("chkClaimKm").checked = Boolean(t.claimKm);
     $("chkHideBracketKm").checked = Boolean(t.hideBracketKm);
     updateDriveTimeHuman();
@@ -2725,7 +2739,6 @@
       if (timeRange) arr.push(timeRange);
       if (t.projectName) arr.push(t.projectName);
       if (t.pilotMain || t.pilotSub) arr.push(`主手:${t.pilotMain || "—"} | 副手:${t.pilotSub || "—"}`);
-      if (t.aerialExtraNote && t.aerialNoteShowT3 !== false) arr.push(t.aerialExtraNote);
       return arr.join("\n");
     }
     const timeRange = t.startTime ? `${t.startTime}${t.endTime ? "~" + t.endTime : "~"}` : "";
@@ -2736,18 +2749,17 @@
   function getAutoTextForT1Trips(trips) {
     return (trips || [])
       .map((t) => {
-        const extraTail = (t.trafficExtraNote && t.trafficNoteShowT1 !== false) ? `\n${t.trafficExtraNote}` : "";
         if (t.routeMode === "multistop" && Array.isArray(t.stops) && t.stops.length > 0) {
           const chain = [t.stops[0].from || t.origin || "起點", ...t.stops.map((s) => s.to || "下一站")].join("——");
           const brs = t.stops
             .map((leg) => (t.hideBracketKm || leg.kmNotCounted || t.kmNotCounted ? "(...)" : `(${formatNum(leg.km)})`))
             .join(" —— ");
-          return `${chain}\n${brs}${t.trafficNote ? "   " + t.trafficNote : ""}${extraTail}`;
+          return `${chain}\n${brs}${t.trafficNote ? "   " + t.trafficNote : ""}`;
         }
         const leftBr = t.hideBracketKm || t.kmNotCounted ? "(...)" : `(${formatNum(t.kmOut)})`;
         const rightBr = t.hideBracketKm || t.kmNotCounted ? "(...)" : `(${formatNum(t.kmBack)})`;
         const mid = t.trafficNote ? `   ${t.trafficNote}   ` : "          ";
-        return `${t.origin}——${t.destination}——${t.origin}\n${leftBr}${mid}${rightBr}${extraTail}`;
+        return `${t.origin}——${t.destination}——${t.origin}\n${leftBr}${mid}${rightBr}`;
       })
       .join("\n");
   }
@@ -3902,10 +3914,6 @@
   // 表1：交通資料彙整表
   // =========================================================================
   function renderTripHtmlForT1(t) {
-    const extraNoteHtml = (t.trafficExtraNote && t.trafficNoteShowT1 !== false)
-      ? `<div class="t1-trip-extra-note">${escapeHtml(t.trafficExtraNote)}</div>`
-      : "";
-
     if (t.routeMode === "multistop" && Array.isArray(t.stops) && t.stops.length > 0) {
       const chain = [t.stops[0].from || t.origin || "起點"];
       const brs = [];
@@ -3925,7 +3933,6 @@
             <span>${escapeHtml(brs.join(" —— "))}</span>
             ${noteHtml}
           </div>
-          ${extraNoteHtml}
         </div>
       `;
     }
@@ -3947,7 +3954,6 @@
           <span class="t1-sub-km-r">${escapeHtml(rightBr)}</span>
           <span></span>
         </div>
-        ${extraNoteHtml}
       </div>
     `;
   }
@@ -4615,6 +4621,7 @@
               `;
             }
           } else if (t.category === "aerial") {
+            if (t.showOnTable3 === false) return;
             if (hasCustomT3) {
               eventsHtml += `
                 <div class="t3-event-block t3-event-aerial" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
@@ -4627,15 +4634,11 @@
               const pilotLine = (t.pilotMain || t.pilotSub)
                 ? `<div>主手:${escapeHtml(t.pilotMain || "—")} | 副手:${escapeHtml(t.pilotSub || "—")}</div>`
                 : "";
-              const aerialNoteHtml = (t.aerialExtraNote && t.aerialNoteShowT3 !== false)
-                ? `<div style="margin-top:2px; white-space:pre-line; font-size:0.74rem; opacity:0.95;">${escapeHtml(t.aerialExtraNote)}</div>`
-                : "";
               eventsHtml += `
                 <div class="t3-event-block t3-event-aerial" ${customBlockStyle} data-t3-task="${t.id}" title="點擊可修改此色塊文字與顏色">
                   ${timeRange ? `<div>${escapeHtml(timeRange)}</div>` : ""}
                   <div style="font-size:0.83rem; margin:2px 0;">${projHtml}</div>
                   ${pilotLine}
-                  ${aerialNoteHtml}
                 </div>
               `;
             }
@@ -6144,18 +6147,15 @@
       } else {
         descLines = (r.trips || [])
           .map((t) => {
-            const extraBr = (t.trafficExtraNote && t.trafficNoteShowT1 !== false)
-              ? `<br style="mso-data-placement:same-cell;"/>${escapeHtml(t.trafficExtraNote).replace(/\n/g, '<br style="mso-data-placement:same-cell;"/>')}`
-              : "";
             if (t.routeMode === "multistop" && Array.isArray(t.stops) && t.stops.length > 0) {
               const chain = [t.stops[0].from || t.origin, ...t.stops.map((s) => s.to)].filter(Boolean).join("——");
               const brs = t.stops.map((s) => (t.hideBracketKm || s.kmNotCounted || t.kmNotCounted) ? "(...)" : `(${formatNum(s.km)})`).join(" —— ");
-              return `${escapeHtml(chain)}<br style="mso-data-placement:same-cell;"/>    ${escapeHtml(brs)}${t.trafficNote ? "   " + escapeHtml(t.trafficNote) : ""}${extraBr}`;
+              return `${escapeHtml(chain)}<br style="mso-data-placement:same-cell;"/>    ${escapeHtml(brs)}${t.trafficNote ? "   " + escapeHtml(t.trafficNote) : ""}`;
             }
             const l = (t.hideBracketKm || t.kmNotCounted) ? "(...)" : `(${formatNum(t.kmOut)})`;
             const rb = (t.hideBracketKm || t.kmNotCounted) ? "(...)" : `(${formatNum(t.kmBack)})`;
             const note = t.trafficNote ? `   ${escapeHtml(t.trafficNote)}   ` : "          ";
-            return `${escapeHtml(t.origin)}——${escapeHtml(t.destination)}——${escapeHtml(t.origin)}<br style="mso-data-placement:same-cell;"/>    ${l}${note}${rb}${extraBr}`;
+            return `${escapeHtml(t.origin)}——${escapeHtml(t.destination)}——${escapeHtml(t.origin)}<br style="mso-data-placement:same-cell;"/>    ${l}${note}${rb}`;
           })
           .join('<br style="mso-data-placement:same-cell;"/>');
       }
@@ -6275,10 +6275,8 @@
             } else if (t.category === "exam") {
               formatExamLinesForT3(t).forEach((ln) => lines.push(escapeHtml(ln)));
             } else if (t.category === "aerial") {
+              if (t.showOnTable3 === false) return;
               lines.push(`【航拍 ${t.startTime}~${t.endTime}】${escapeHtml((t.projectName || "").replace(/\n/g, " / "))} (主:${escapeHtml(t.pilotMain)}/副:${escapeHtml(t.pilotSub)})`);
-              if (t.aerialExtraNote && t.aerialNoteShowT3 !== false) {
-                t.aerialExtraNote.split("\n").forEach((l) => lines.push(escapeHtml(l)));
-              }
             } else {
               lines.push(`${t.startTime || ""} ${escapeHtml((t.title || "").replace(/\n/g, " / "))}`);
             }
