@@ -1,14 +1,23 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.6)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.7)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.9.6";
+  const APP_VERSION = "1.9.7";
+  const WHATS_NEW_DISMISSED_KEY = "drone_dispatch_whats_new_dismissed_ver";
 
   const VERSION_CHANGELOG = [
+    {
+      version: "v1.9.7",
+      date: "2026-12-25",
+      items: [
+        "新增「🎉 新版本修正重點」啟動提示視窗：每次系統更新版本後，開啟系統會自動先顯示該版本修正重點。",
+        "勾選「已閱讀，本版本不再自動顯示」後關閉即可不再重複跳出，待下次推出新版本時會自動再次提示。"
+      ]
+    },
     {
       version: "v1.9.6",
       date: "2026-12-25",
@@ -672,6 +681,7 @@
     bindCopyModalEvents();
     bindImagePreviewModal();
     bindChangelogModal();
+    bindWhatsNewModal();
 
     $("btnForceRefreshApp").addEventListener("click", forceUpdateAndReload);
     $("btnFooterForceUpdate").addEventListener("click", forceUpdateAndReload);
@@ -700,6 +710,7 @@
     resetStudentDirForm();
     clearAllFormInputsCleanly(false);
     renderAll();
+    maybeShowWhatsNewOnStartup();
 
     window.addEventListener("resize", () => requestAnimationFrame(applyMobileReportZoom));
     window.addEventListener("orientationchange", () => setTimeout(applyMobileReportZoom, 180));
@@ -3391,6 +3402,60 @@
     $("changelogModal").addEventListener("click", (e) => {
       if (e.target === $("changelogModal")) close();
     });
+  }
+
+  function closeWhatsNewModal() {
+    const chk = $("chkWhatsNewDismiss");
+    if (chk && chk.checked) {
+      try {
+        localStorage.setItem(WHATS_NEW_DISMISSED_KEY, APP_VERSION);
+      } catch (err) {}
+    }
+    $("whatsNewModal").classList.remove("open");
+  }
+
+  function bindWhatsNewModal() {
+    const chk = $("chkWhatsNewDismiss");
+    const btnClose = $("btnCloseWhatsNew");
+    if (chk && btnClose) {
+      chk.addEventListener("change", () => {
+        btnClose.textContent = chk.checked ? "✅ 關閉（本版不再提醒）" : "關閉";
+      });
+    }
+    $("btnCloseWhatsNew").addEventListener("click", closeWhatsNewModal);
+    $("btnXWhatsNew").addEventListener("click", closeWhatsNewModal);
+    $("whatsNewModal").addEventListener("click", (e) => {
+      if (e.target === $("whatsNewModal")) closeWhatsNewModal();
+    });
+    $("btnWhatsNewViewAll").addEventListener("click", () => {
+      closeWhatsNewModal();
+      openChangelogModal();
+    });
+  }
+
+  function maybeShowWhatsNewOnStartup() {
+    let dismissedVer = "";
+    try {
+      dismissedVer = localStorage.getItem(WHATS_NEW_DISMISSED_KEY) || "";
+    } catch (err) {}
+    if (dismissedVer === APP_VERSION) return;
+
+    const latest = VERSION_CHANGELOG[0];
+    if (!latest) return;
+
+    $("whatsNewTitle").textContent = `🎉 系統已更新至 ${latest.version}！本次修正重點`;
+    $("whatsNewBody").innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong style="font-size:0.96rem; color:#1e40af;">${escapeHtml(latest.version)} 更新項目</strong>
+        <span style="font-size:0.78rem; color:#475569; font-weight:600;">${escapeHtml(latest.date)}</span>
+      </div>
+      <ul style="margin:0; padding-left:18px; font-size:0.87rem; color:#1e293b; line-height:1.65;">
+        ${latest.items.map((it) => `<li>${escapeHtml(it)}</li>`).join("")}
+      </ul>
+    `;
+    if ($("chkWhatsNewDismiss")) $("chkWhatsNewDismiss").checked = false;
+    if ($("btnCloseWhatsNew")) $("btnCloseWhatsNew").textContent = "關閉";
+    $("whatsNewModal").classList.add("open");
   }
 
   function openImagePreviewModal(dataUrl, filename) {

@@ -13,10 +13,10 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="format-detection" content="telephone=no" />
 
-  <link rel="manifest" href="./manifest.json?v=1.9.6" />
+  <link rel="manifest" href="./manifest.json?v=1.9.7" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.9.6" />
+  <link rel="stylesheet" href="./styles.css?v=1.9.7" />
 </head>
 <body>
   <!-- iPhone Safari 尚未加到主畫面時的貼心引導列 -->
@@ -41,7 +41,7 @@
           <img src="./icon-192.png" alt="C.執勤員管制" />
         </div>
         <div>
-          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill" id="btnHeaderVersionPill" style="cursor:pointer;" title="點擊查看版本修正紀錄">v1.9.6</span></h1>
+          <h1 class="brand-title">C.執勤員的工作派遣與休假管制系統 <span class="version-pill" id="btnHeaderVersionPill" style="cursor:pointer;" title="點擊查看版本修正紀錄">v1.9.7</span></h1>
           <p class="brand-subtitle">由 宮驍衛 製作 ｜ 自動彙整：表1 交通補助 ・ 表2 簡明月曆 ・ 表3 詳細月曆 ・ 表4 工時統計</p>
           <div class="creator-tag-mobile" style="margin-top:1px;">© 由 宮驍衛 製作</div>
         </div>
@@ -1174,7 +1174,7 @@
         <!-- 4. 系統版本與版權宣告資訊 -->
         <div class="card" style="grid-column: 1 / -1; text-align:center; background:linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
           <div style="font-size:1rem; font-weight:800; color:#0f172a; margin-bottom:4px;">
-            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.9.6</span>
+            🛸 C.執勤員的工作派遣與休假管制系統 <span style="color:var(--primary);">Version 1.9.7</span>
           </div>
           <div style="font-size:0.9rem; font-weight:700; color:#334155; margin-bottom:10px;">
             版權宣告：© 2026 由 <strong>宮驍衛</strong> 製作 ｜ All Rights Reserved. 版權所有
@@ -1196,7 +1196,7 @@
   <footer class="app-footer">
     <div class="app-footer-inner">
       <div>
-        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.9.6</strong>
+        <strong>C.執勤員的工作派遣與休假管制系統</strong> ・ 版本 <strong>v1.9.7</strong>
       </div>
       <div>
         © 2026 <span class="copyright-highlight">由 宮驍衛 製作</span> ｜ 版權所有 All Rights Reserved.
@@ -1684,11 +1684,32 @@
     </div>
   </div>
 
+  <!-- =======================================================================
+       Modal 7：新版本修正重點自動提示視窗（可打勾設定本版不再顯示）
+       ======================================================================= -->
+  <div class="modal-backdrop" id="whatsNewModal">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="card-header">
+        <h3 class="card-title" id="whatsNewTitle" style="color:#1d4ed8;">🎉 系統已更新！本次修正重點</h3>
+        <button type="button" class="btn btn-sm btn-secondary" id="btnXWhatsNew">✕</button>
+      </div>
+      <div id="whatsNewBody" style="background:#eff6ff; border:1.5px solid #bfdbfe; border-radius:10px; padding:12px 14px; margin-bottom:14px;"></div>
+      <label class="checkbox-inline" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; font-weight:700; color:#334155; margin-bottom:14px;">
+        <input type="checkbox" id="chkWhatsNewDismiss" />
+        <span>已閱讀，本版本不再自動顯示（下次更新新版本時會再提示）</span>
+      </label>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnWhatsNewViewAll">📋 查看歷次完整紀錄</button>
+        <button type="button" class="btn btn-primary" id="btnCloseWhatsNew">關閉</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 訊息提示 Toast -->
   <div class="toast-box" id="toastBox"></div>
 
-  <script src="./data.js?v=1.9.6"></script>
-  <script src="./canvas-export.js?v=1.9.6"></script>
-  <script src="./app.js?v=1.9.6"></script>
+  <script src="./data.js?v=1.9.7"></script>
+  <script src="./canvas-export.js?v=1.9.7"></script>
+  <script src="./app.js?v=1.9.7"></script>
 </body>
 </html>
