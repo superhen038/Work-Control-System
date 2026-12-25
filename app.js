@@ -1,15 +1,25 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v2.0.3)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v2.0.4)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "2.0.3";
+  const APP_VERSION = "2.0.4";
   const WHATS_NEW_DISMISSED_KEY = "drone_dispatch_whats_new_dismissed_ver";
 
   const VERSION_CHANGELOG = [
+    {
+      version: "v2.0.4",
+      date: "2026-12-25",
+      items: [
+        "修復自訂班別顏色與班別篩選無法連動到舊名稱學員（如 1V1班 / 1V1eco班 / 團體班經濟班）的問題，現在全部學員皆會自動智慧對應連動。",
+        "修正套用報表一鍵主題配色時不再洗掉已設定的五大分類按鈕顏色，並將修改分類按鈕顏色納入「↩ 回復上一步」。",
+        "修正航拍取消勾選「顯示於表3」時，表3該日不再殘留橘色出勤底色（同步修正畫面、存照片與 Excel）。",
+        "優化表1匯出 Excel 的加框金額改為獨立儲存格黑框、表4存照片摘要卡色條同步自訂分類色，並清理重複的內部事件賦值與補齊清除當月確認文案。"
+      ]
+    },
     {
       version: "v2.0.3",
       date: "2026-12-25",
@@ -442,17 +452,40 @@
       : CLASS_TYPES;
   }
 
+  function resolveCanonicalClassType(classType) {
+    const key = String(classType || "").trim();
+    if (!key) return "";
+    const activeList = getClassTypesList();
+    if (activeList.includes(key)) return key;
+    // 舊版班別名稱智慧對應到目前啟用的班別（如 1V1班 -> 1v1、1V1eco班 -> 1v1 (ECO)、團體班經濟班 -> 團體班 (經濟)）
+    const lower = key.toLowerCase();
+    if (lower.includes("eco")) {
+      return activeList.find((c) => c.toLowerCase().includes("eco")) || key;
+    }
+    if (lower.includes("1v1")) {
+      return activeList.find((c) => c.toLowerCase().includes("1v1") && !c.toLowerCase().includes("eco")) || key;
+    }
+    if (lower.includes("經濟")) {
+      return activeList.find((c) => c.includes("經濟")) || key;
+    }
+    if (lower.includes("團")) {
+      return activeList.find((c) => c.includes("團") && !c.includes("經濟")) || key;
+    }
+    return key;
+  }
+
   function getClassTypeColor(classType) {
     const key = String(classType || "").trim();
+    const canonical = resolveCanonicalClassType(key);
     const map = (db.settings && db.settings.classTypeColors) || {};
+    if (canonical && map[canonical]) return map[canonical];
     if (key && map[key]) return map[key];
+    if (canonical && DEFAULT_CLASS_TYPE_COLORS[canonical]) return DEFAULT_CLASS_TYPE_COLORS[canonical];
     if (key && DEFAULT_CLASS_TYPE_COLORS[key]) return DEFAULT_CLASS_TYPE_COLORS[key];
-    // 常見舊名稱智慧對應
     const lower = key.toLowerCase();
-    if (lower.includes("eco")) return map["1v1 (ECO)"] || "#10b981";
-    if (lower.includes("1v1")) return map["1v1"] || "#0284c7";
-    if (lower.includes("經濟")) return map["團體班 (經濟)"] || "#fb923c";
-    if (lower.includes("團")) return map["團體班"] || "#f59e0b";
+    if (lower.includes("eco")) return "#10b981";
+    if (lower.includes("1v1")) return "#0284c7";
+    if (lower.includes("經濟")) return "#fb923c";
     return "#f59e0b";
   }
 
@@ -995,7 +1028,7 @@
         <div>• 當月任務紀錄：<strong>${mTasksCount}</strong> 筆</div>
         <div>• 當月休假 / 備註標記：<strong>${mLeaveCount}</strong> 筆</div>
         <div>• 當月其他費用申請：<strong>${mExpCount}</strong> 筆</div>
-        <div>• 當月表1～表3 手動自訂覆寫紀錄</div>
+        <div>• 當月表1～表4 手動自訂覆寫紀錄</div>
       `;
       $("clearMonthCheckLabel").textContent = `我已確認要清除 ${rocYear}年${month}月 的所有當月資料`;
       $("clearMonthCodeLabel").textContent = `防誤觸驗證：請輸入當月月份數字「${month}」以解鎖清除鍵`;
@@ -2020,11 +2053,19 @@
     }
     document.querySelectorAll("[data-cat-btn-color]").forEach((inp) => {
       const colorKey = inp.dataset.catBtnColor;
+      let undoArmed = true;
       inp.addEventListener("input", () => {
+        if (undoArmed) {
+          pushUndoSnapshot("修改分類按鈕顏色");
+          undoArmed = false;
+        }
         if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
         db.settings.colors[colorKey] = inp.value;
         saveDatabase(db);
         applyThemeColors();
+      });
+      inp.addEventListener("change", () => {
+        undoArmed = true;
       });
     });
     if ($("btnResetCatBtnColors")) {
@@ -2106,11 +2147,7 @@
             $("customTaskColorWrap").style.display = "none";
           }
           saveDatabase(db);
-          window.onStorageSaveError = () => {
-      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
-    };
-
-    applyThemeColors();
+          applyThemeColors();
           renderTable3();
         };
         inp.addEventListener("input", (e) => updateBlockColor(e.target.value));
@@ -2723,11 +2760,7 @@
 
     const closeAndCommit = () => {
       saveDatabase(db);
-      window.onStorageSaveError = () => {
-      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
-    };
-
-    applyThemeColors();
+      applyThemeColors();
       renderAll();
       modal.classList.remove("open");
     };
@@ -2736,19 +2769,24 @@
       btn.addEventListener("click", open);
     });
 
-    // 一鍵套用主題配色
+    // 一鍵套用主題配色（保留使用者已自訂的五大分類按鈕顏色）
     modal.querySelectorAll("[data-theme-preset]").forEach((btn) => {
       btn.addEventListener("click", () => {
         pushUndoSnapshot("套用主題配色");
         const preset = THEME_PRESETS[btn.dataset.themePreset] || DEFAULT_COLORS;
-        db.settings.colors = { ...preset };
+        const curColors = (db.settings && db.settings.colors) || {};
+        db.settings.colors = {
+          ...DEFAULT_COLORS,
+          ...preset,
+          catBtnAerialBg: curColors.catBtnAerialBg || DEFAULT_COLORS.catBtnAerialBg,
+          catBtnTeachingBg: curColors.catBtnTeachingBg || DEFAULT_COLORS.catBtnTeachingBg,
+          catBtnExamBg: curColors.catBtnExamBg || DEFAULT_COLORS.catBtnExamBg,
+          catBtnOtherBg: curColors.catBtnOtherBg || DEFAULT_COLORS.catBtnOtherBg,
+          catBtnLeaveBg: curColors.catBtnLeaveBg || DEFAULT_COLORS.catBtnLeaveBg
+        };
         syncPickersFromDb();
         saveDatabase(db);
-        window.onStorageSaveError = () => {
-      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
-    };
-
-    applyThemeColors();
+        applyThemeColors();
         renderAll();
         showToast("🎨 已立即套用主題配色！");
       });
@@ -2759,11 +2797,7 @@
       if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
       db.settings.colors[inp.dataset.colorKey] = inp.value;
       saveDatabase(db);
-      window.onStorageSaveError = () => {
-      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
-    };
-
-    applyThemeColors();
+      applyThemeColors();
       renderTable1();
       renderTable2();
       renderTable3();
@@ -2785,11 +2819,7 @@
       db.settings.colors = { ...DEFAULT_COLORS };
       syncPickersFromDb();
       saveDatabase(db);
-      window.onStorageSaveError = () => {
-      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
-    };
-
-    applyThemeColors();
+      applyThemeColors();
       renderAll();
       showToast("↺ 已還原預設報表顏色！");
     });
@@ -3612,10 +3642,6 @@
 
   // ================= 總渲染協調器 =================
   function renderAll() {
-    window.onStorageSaveError = () => {
-      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
-    };
-
     applyThemeColors();
     applyCategoryIcons();
     refreshClassTypeDropdowns(false);
@@ -4668,7 +4694,7 @@
         const ov = cellOvs[cell.dateStr] || {};
         const dayTasks = mTasks.filter((t) => t.date === cell.dateStr);
         const hasFieldWork = dayTasks.some(
-          (t) => t.category === "aerial" || t.category === "teaching" || t.category === "exam" || (t.category === "other" && t.showOnTable2)
+          (t) => (t.category === "aerial" && t.showOnTable3 !== false) || t.category === "teaching" || t.category === "exam" || (t.category === "other" && t.showOnTable2)
         );
 
         let tdClass = "t3-cell-blank";
@@ -5478,7 +5504,13 @@
 
     const q = (studentSearchQuery || "").trim().toLowerCase();
     const filtered = db.students.filter((s) => {
-      if (studentFilterClassVal !== "all" && s.classType !== studentFilterClassVal) return false;
+      if (
+        studentFilterClassVal !== "all" &&
+        s.classType !== studentFilterClassVal &&
+        resolveCanonicalClassType(s.classType) !== studentFilterClassVal
+      ) {
+        return false;
+      }
       if (!q) return true;
       const hay = [
         s.name,
@@ -6387,8 +6419,13 @@
               <td style="background:${colors.t1KmBg}; text-align:center; font-weight:bold; padding:8px;">${escapeHtml(dispSumKm)}<br style="mso-data-placement:same-cell;"/>km</td>
               <td style="padding:8px;">${formulaCell}</td>
             </tr>
-            <tr><td colspan="4">本月申請之交通補助費為：<span style="border:1.5px solid #000; padding:1px 6px; font-weight:bold;">$${formatNum(summary.trafficSubsidy)}</span><br style="mso-data-placement:same-cell;"/><b>(eTag${formatNum(summary.totalEtag)})+(電車電費${summary.evCost})=${summary.trafficSubsidy}</b></td></tr>
-            ${summary.expenses.length > 0 ? `<tr><td colspan="4">本月申請之其他費用為：<span style="border:1.5px solid #000; padding:1px 6px; font-weight:bold;">$${formatNum((summary.expenses || []).reduce((acc, e) => acc + (Number(e.amount) || 0), 0))}</span></td></tr>${expRows}` : ""}
+            <tr>
+              <td colspan="2">本月申請之交通補助費為：</td>
+              <td style="border:2px solid #000; text-align:center; font-weight:bold;">$${formatNum(summary.trafficSubsidy)}</td>
+              <td></td>
+            </tr>
+            <tr><td colspan="4"><b>(eTag${formatNum(summary.totalEtag)})+(電車電費${summary.evCost})=${summary.trafficSubsidy}</b></td></tr>
+            ${summary.expenses.length > 0 ? `<tr><td colspan="2">本月申請之其他費用為：</td><td style="border:2px solid #000; text-align:center; font-weight:bold;">$${formatNum((summary.expenses || []).reduce((acc, e) => acc + (Number(e.amount) || 0), 0))}</td><td></td></tr>${expRows}` : ""}
             <tr><td colspan="4" style="color:${colors.t1TotalText}; font-size:14pt; font-weight:bold;">${month}月申請總費用為：${escapeHtml(dispGrand)}</td></tr>
             ${extraFooterRow}
           </tfoot>
@@ -6437,7 +6474,7 @@
           rowsHtml += `<td style="border:1px solid #555; background:${bg}; color:${fg}; text-align:center; vertical-align:top; padding:6px; height:95px; width:115px; font-size:12pt;">${lines.join('<br style="mso-data-placement:same-cell;"/>')}</td>`;
         } else {
           const ov = t3Ovs[cell.dateStr] || {};
-          const hasWork = dayTasks.some((t) => t.category !== "other" || t.showOnTable2);
+          const hasWork = dayTasks.some((t) => (t.category === "aerial" && t.showOnTable3 !== false) || t.category === "teaching" || t.category === "exam" || (t.category === "other" && t.showOnTable2));
           const bg = ov.customBg || (meta.isLeave && !hasWork ? colors.calLeaveBg : hasWork ? colors.calWorkBg : "#ffffff");
           const topTags = [meta.holidayName, (meta.leaveNotes || "").replace(/\n/g, " ")].filter(Boolean).join(" ");
           const lines = [`<b>${cell.month}/${cell.day}</b> ${topTags ? `<span style="color:#c00;">(${escapeHtml(topTags)})</span>` : ""}`];
@@ -6514,11 +6551,7 @@
         if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
         db.settings.colors.t4TrafficBg = e.target.value || DEFAULT_COLORS.t4TrafficBg;
         saveDatabase(db);
-        window.onStorageSaveError = () => {
-      showToast("⚠️ 本機儲存空間不足或處於無痕模式，請立即點「💾 備份」匯出資料！");
-    };
-
-    applyThemeColors();
+        applyThemeColors();
       };
       $("inputT4TrafficBg").addEventListener("input", handleT4TrafficColor);
       $("inputT4TrafficBg").addEventListener("change", () => {

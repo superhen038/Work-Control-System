@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v2.0.3)
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v2.0.4)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -721,7 +721,7 @@ window.ReportCanvasExporter = (function () {
         const ov = (cellOverrides && cellOverrides[cell.dateStr]) || {};
         const dTasks = monthTasks.filter((t) => t.date === cell.dateStr);
         const hasFieldWork = dTasks.some(
-          (t) => t.category === "aerial" || t.category === "teaching" || t.category === "exam" || (t.category === "other" && t.showOnTable2)
+          (t) => (t.category === "aerial" && t.showOnTable3 !== false) || t.category === "teaching" || t.category === "exam" || (t.category === "other" && t.showOnTable2)
         );
 
         const defaultCellBg = meta.isLeave && !hasFieldWork ? cLeave : hasFieldWork ? cWork : "#ffffff";
@@ -915,12 +915,14 @@ window.ReportCanvasExporter = (function () {
     ctx.fillText(`單位：小時 (hr) ・ 出勤 ${data.monthWorkDays} 天`, W - padX, curY + 18);
     curY += titleH;
 
-    // 6 張摘要卡
+    // 6 張摘要卡（左側色條同步連動五大分類自訂顏色）
+    const pickAccent = (customHex, fallbackHex) =>
+      customHex && customHex.toLowerCase() !== "#f8fafc" ? customHex : fallbackHex;
     const cards = [
-      { label: `${ic.aerial || "🚁"} 航拍時數`, val: `${data.monthAerialHr.toFixed(1)} hr`, sub: "本月航拍執勤", accent: "#0284c7" },
-      { label: `${ic.teaching || "🎓"} 教學時數`, val: `${data.monthTeachHr.toFixed(1)} hr`, sub: "本月場地教學", accent: "#d97706" },
-      { label: `${ic.exam || "🏅"} 陪考時數`, val: `${data.monthExamHr.toFixed(1)} hr`, sub: "本月考場陪考", accent: "#7c3aed" },
-      { label: `${ic.other || "💬"} 其他時數`, val: `${data.monthOtherHr.toFixed(1)} hr`, sub: "會議 / 維修 / 其他", accent: "#475569" },
+      { label: `${ic.aerial || "🚁"} 航拍時數`, val: `${data.monthAerialHr.toFixed(1)} hr`, sub: "本月航拍執勤", accent: pickAccent(c.catBtnAerialBg, "#0284c7") },
+      { label: `${ic.teaching || "🎓"} 教學時數`, val: `${data.monthTeachHr.toFixed(1)} hr`, sub: "本月場地教學", accent: pickAccent(c.catBtnTeachingBg, "#d97706") },
+      { label: `${ic.exam || "🏅"} 陪考時數`, val: `${data.monthExamHr.toFixed(1)} hr`, sub: "本月考場陪考", accent: pickAccent(c.catBtnExamBg, "#7c3aed") },
+      { label: `${ic.other || "💬"} 其他時數`, val: `${data.monthOtherHr.toFixed(1)} hr`, sub: "會議 / 維修 / 其他", accent: pickAccent(c.catBtnOtherBg, "#475569") },
       { label: `${ic.traffic || "🚗"} 交通往返`, val: `${data.monthTrafficHr.toFixed(1)} hr`, sub: `共 ${data.monthDriveMins} 分鐘`, accent: "#059669" },
       { label: `${ic.total || "⏱️"} 本月總工時`, val: `${data.monthTotalHr.toFixed(1)} hr`, sub: `執勤 ${data.monthDutyHr.toFixed(1)}h ＋ 交通 ${data.monthTrafficHr.toFixed(1)}h`, accent: "#2563eb" }
     ];
