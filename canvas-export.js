@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v2.0.1)
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v2.0.2)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -328,18 +328,39 @@ window.ReportCanvasExporter = (function () {
       ctx.fillText(`(${fmtNum(summary.totalKm)}/${fmtNum(kmUnit)}km)*${fmtNum(priceUnit)}元=${summary.evCost} (四捨五入)`, x3 + 14, curY + 43);
     }
 
+    function drawBoxedAmount(labelText, amountStr, yPos) {
+      ctx.font = `600 15.5px ${FONT_FAMILY}`;
+      ctx.fillStyle = "#111111";
+      ctx.textAlign = "left";
+      ctx.fillText(labelText, x0, yPos);
+      const labelW = ctx.measureText(labelText).width;
+      ctx.font = `800 15.5px ${FONT_FAMILY}`;
+      const amtW = ctx.measureText(amountStr).width;
+      const boxX = x0 + labelW + 6;
+      const boxW = amtW + 16;
+      const boxH = 24;
+      const boxY = yPos - boxH / 2;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(boxX, boxY, boxW, boxH);
+      ctx.strokeStyle = "#111111";
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(boxX, boxY, boxW, boxH);
+      ctx.fillStyle = "#111111";
+      ctx.textAlign = "center";
+      ctx.fillText(amountStr, boxX + boxW / 2, yPos);
+      ctx.textAlign = "left";
+    }
+
     let fy = curY + sumBoxH + 24;
-    ctx.font = `600 15.5px ${FONT_FAMILY}`;
-    ctx.fillStyle = "#111111";
-    ctx.fillText("本月申請之交通補助費為：", x0, fy);
-    fy += 24;
+    drawBoxedAmount("本月申請之交通補助費為：", `$${fmtNum(summary.trafficSubsidy)}`, fy);
+    fy += 26;
     ctx.font = `800 16px ${FONT_FAMILY}`;
     ctx.fillText(`(eTag${fmtNum(summary.totalEtag)})+(電車電費${summary.evCost})=${summary.trafficSubsidy}`, x0, fy);
 
     if (expCount > 0) {
+      const otherExpTotal = (summary.expenses || []).reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
       fy += 28;
-      ctx.font = `600 15.5px ${FONT_FAMILY}`;
-      ctx.fillText("本月申請之其他費用為：", x0, fy);
+      drawBoxedAmount("本月申請之其他費用為：", `$${fmtNum(otherExpTotal)}`, fy);
       groupedExpLines.forEach((lineStr) => {
         fy += 24;
         ctx.font = `800 15.5px ${FONT_FAMILY}`;

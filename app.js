@@ -1,15 +1,23 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v2.0.1)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v2.0.2)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "2.0.1";
+  const APP_VERSION = "2.0.2";
   const WHATS_NEW_DISMISSED_KEY = "drone_dispatch_whats_new_dismissed_ver";
 
   const VERSION_CHANGELOG = [
+    {
+      version: "v2.0.2",
+      date: "2026-12-25",
+      items: [
+        "表1（交通資料彙整表）底部「本月申請之交通補助費為」與「本月申請之其他費用為」後方新增自動加總金額並加框顯示（同步支援存照片與 Excel 匯出）。",
+        "學員名冊基本資料新增「居住/工作地」欄位，支援建檔、編輯、卡片顯示與關鍵字搜尋。"
+      ]
+    },
     {
       version: "v2.0.1",
       date: "2026-12-25",
@@ -4102,6 +4110,7 @@
     }
 
     // 將相同項目名稱的其他費用合併於同一行以「、」串接，格式如：台中航拍停車費90(GS-16219170)、90(HQ-29313387)、240(HQ-)
+    const otherExpTotal = (summary.expenses || []).reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
     let otherExpHtml = "";
     if (summary.expenses.length > 0) {
       const groupedLines = formatGroupedOtherExpensesLines(summary.expenses);
@@ -4110,7 +4119,7 @@
         .join("");
       otherExpHtml = `
         <div style="margin-top:8px;">
-          <div>本月申請之其他費用為：</div>
+          <div>本月申請之其他費用為：<span class="t1-amount-box">$${formatNum(otherExpTotal)}</span></div>
           ${lines}
         </div>
       `;
@@ -4161,7 +4170,7 @@
       </div>
 
       <div class="t1-footer-notes" data-t1-footer-edit="1" style="cursor:pointer;" title="點擊可自訂底部結算與補充備註">
-        <div>本月申請之交通補助費為：</div>
+        <div>本月申請之交通補助費為：<span class="t1-amount-box">$${formatNum(summary.trafficSubsidy)}</span></div>
         <div><strong>(eTag${formatNum(summary.totalEtag)})+(電車電費${summary.evCost})=${summary.trafficSubsidy}</strong></div>
         ${otherExpHtml}
         <div class="t1-grand-total">${month}月申請總費用為：${escapeHtml(dispGrand)}</div>
@@ -5390,6 +5399,7 @@
     $("newStName").value = "";
     $("newStAge").value = "";
     $("newStOccupation").value = "";
+    if ($("newStLocation")) $("newStLocation").value = "";
     $("newStClass").innerHTML = buildClassTypeOptionsHtml(getClassTypesList()[0] || "團體班", false);
     $("newStArea").value = "中彰";
     $("newStCourse").value = "";
@@ -5411,6 +5421,7 @@
     $("newStName").value = st.name || "";
     $("newStAge").value = st.age || "";
     $("newStOccupation").value = st.occupation || "";
+    if ($("newStLocation")) $("newStLocation").value = st.location || "";
     $("newStClass").innerHTML = buildClassTypeOptionsHtml(st.classType || getClassTypesList()[0], true);
     $("newStArea").value = st.defaultArea || "";
     $("newStCourse").value = st.course || "";
@@ -5451,6 +5462,7 @@
         s.name,
         s.age,
         s.occupation,
+        s.location,
         s.classType,
         s.defaultArea,
         s.course,
@@ -5498,7 +5510,8 @@
           s.classType ? `<span class="cat-badge teaching">${escapeHtml(s.classType)}</span>` : "",
           s.defaultArea ? `<span>📍 ${escapeHtml(s.defaultArea)}</span>` : "",
           s.age ? `<span>🎂 ${escapeHtml(s.age)}歲</span>` : "",
-          s.occupation ? `<span>💼 ${escapeHtml(s.occupation)}</span>` : ""
+          s.occupation ? `<span>💼 ${escapeHtml(s.occupation)}</span>` : "",
+          s.location ? `<span>🏠 ${escapeHtml(s.location)}</span>` : ""
         ]
           .filter(Boolean)
           .join("");
@@ -5637,6 +5650,7 @@
         name,
         age: $("newStAge").value.trim(),
         occupation: $("newStOccupation").value.trim(),
+        location: $("newStLocation") ? $("newStLocation").value.trim() : "",
         classType: $("newStClass").value,
         defaultArea: $("newStArea").value.trim(),
         course: $("newStCourse").value.trim(),
@@ -6322,8 +6336,8 @@
               <td style="background:${colors.t1KmBg}; text-align:center; font-weight:bold; padding:8px;">${escapeHtml(dispSumKm)}<br style="mso-data-placement:same-cell;"/>km</td>
               <td style="padding:8px;">${formulaCell}</td>
             </tr>
-            <tr><td colspan="4">本月申請之交通補助費為：<b>(eTag${formatNum(summary.totalEtag)})+(電車電費${summary.evCost})=${summary.trafficSubsidy}</b></td></tr>
-            ${summary.expenses.length > 0 ? `<tr><td colspan="4">本月申請之其他費用為：</td></tr>${expRows}` : ""}
+            <tr><td colspan="4">本月申請之交通補助費為：<span style="border:1.5px solid #000; padding:1px 6px; font-weight:bold;">$${formatNum(summary.trafficSubsidy)}</span><br style="mso-data-placement:same-cell;"/><b>(eTag${formatNum(summary.totalEtag)})+(電車電費${summary.evCost})=${summary.trafficSubsidy}</b></td></tr>
+            ${summary.expenses.length > 0 ? `<tr><td colspan="4">本月申請之其他費用為：<span style="border:1.5px solid #000; padding:1px 6px; font-weight:bold;">$${formatNum((summary.expenses || []).reduce((acc, e) => acc + (Number(e.amount) || 0), 0))}</span></td></tr>${expRows}` : ""}
             <tr><td colspan="4" style="color:${colors.t1TotalText}; font-size:14pt; font-weight:bold;">${month}月申請總費用為：${escapeHtml(dispGrand)}</td></tr>
             ${extraFooterRow}
           </tfoot>

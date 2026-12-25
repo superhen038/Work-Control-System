@@ -2591,3 +2591,16 @@ textarea.form-control {
 .t4-col-desc.t4-editable:hover {
   background-color: #f0f9ff;
 }
+
+/* v2.0.2 表1 交通補助費與其他費用加總加框數字 */
+.t1-amount-box {
+  display: inline-block;
+  border: 1.8px solid #111827;
+  padding: 0 8px;
+  border-radius: 3px;
+  font-weight: 800;
+  color: #111827;
+  background: #ffffff;
+  margin-left: 6px;
+  line-height: 1.38;
+}
