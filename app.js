@@ -1,15 +1,23 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v1.9.9)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v2.0.0)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "1.9.9";
+  const APP_VERSION = "2.0.0";
   const WHATS_NEW_DISMISSED_KEY = "drone_dispatch_whats_new_dismissed_ver";
 
   const VERSION_CHANGELOG = [
+    {
+      version: "v2.0.0",
+      date: "2026-12-25",
+      items: [
+        "新增「1.航拍 / 2.教學 / 3.陪考 / 4.其他 / 5.休假」5 顆分類按鈕自訂顏色功能：點表單右上角「🎨 改顏色」即可即時選色並自動儲存。",
+        "表4（工時統計表）的「執勤內容」支援直接點擊編輯並按 Enter 自由換行，同步套用於畫面、存照片與 Excel 匯出。"
+      ]
+    },
     {
       version: "v1.9.9",
       date: "2026-12-25",
@@ -587,6 +595,27 @@
     if ($("inputT4TrafficBg")) {
       $("inputT4TrafficBg").value = c.t4TrafficBg || "#e0f2fe";
     }
+
+    // 五大分類按鈕自訂底色與自動對比字色
+    const catBtnMap = [
+      { key: "catBtnAerialBg", css: "aerial", defActiveBg: "#e0f2fe", defActiveFg: "#0284c7" },
+      { key: "catBtnTeachingBg", css: "teaching", defActiveBg: "#fef3c7", defActiveFg: "#b45309" },
+      { key: "catBtnExamBg", css: "exam", defActiveBg: "#f3e8ff", defActiveFg: "#7c3aed" },
+      { key: "catBtnOtherBg", css: "other", defActiveBg: "#f1f5f9", defActiveFg: "#1e293b" },
+      { key: "catBtnLeaveBg", css: "leave", defActiveBg: "#ecfccb", defActiveFg: "#3f6212" }
+    ];
+    catBtnMap.forEach(({ key, css, defActiveBg, defActiveFg }) => {
+      const hex = c[key] || "#f8fafc";
+      const isCustom = hex.toLowerCase() !== "#f8fafc";
+      root.setProperty(`--cat-btn-${css}-bg`, hex);
+      root.setProperty(`--cat-btn-${css}-fg`, isCustom ? getContrastTextColor(hex) : "#475569");
+      root.setProperty(`--cat-btn-${css}-active-bg`, isCustom ? hex : defActiveBg);
+      root.setProperty(`--cat-btn-${css}-active-fg`, isCustom ? getContrastTextColor(hex) : defActiveFg);
+    });
+    document.querySelectorAll("[data-cat-btn-color]").forEach((inp) => {
+      const k = inp.dataset.catBtnColor;
+      if (k) inp.value = c[k] || "#f8fafc";
+    });
     syncTeachingColorPickerUi();
   }
 
@@ -994,6 +1023,11 @@
         if (db.tableOverrides.t3Cells) {
           Object.keys(db.tableOverrides.t3Cells).forEach((k) => {
             if (k.startsWith(ym)) delete db.tableOverrides.t3Cells[k];
+          });
+        }
+        if (db.tableOverrides.t4Rows) {
+          Object.keys(db.tableOverrides.t4Rows).forEach((k) => {
+            if (k.startsWith(ym)) delete db.tableOverrides.t4Rows[k];
           });
         }
       }
@@ -1935,6 +1969,32 @@
     });
 
     $("btnSubmitForm").addEventListener("click", handleSaveDispatchForm);
+    if ($("btnToggleCatBtnColors") && $("catBtnColorPanel")) {
+      $("btnToggleCatBtnColors").addEventListener("click", () => {
+        $("catBtnColorPanel").classList.toggle("open");
+      });
+    }
+    document.querySelectorAll("[data-cat-btn-color]").forEach((inp) => {
+      const colorKey = inp.dataset.catBtnColor;
+      inp.addEventListener("input", () => {
+        if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
+        db.settings.colors[colorKey] = inp.value;
+        saveDatabase(db);
+        applyThemeColors();
+      });
+    });
+    if ($("btnResetCatBtnColors")) {
+      $("btnResetCatBtnColors").addEventListener("click", () => {
+        pushUndoSnapshot("還原分類按鈕預設顏色");
+        if (!db.settings.colors) db.settings.colors = { ...DEFAULT_COLORS };
+        ["catBtnAerialBg", "catBtnTeachingBg", "catBtnExamBg", "catBtnOtherBg", "catBtnLeaveBg"].forEach((k) => {
+          db.settings.colors[k] = DEFAULT_COLORS[k];
+        });
+        saveDatabase(db);
+        applyThemeColors();
+        showToast("↺ 已還原五大分類按鈕預設顏色！");
+      });
+    }
     $("btnQuickEditCatIcons").addEventListener("click", () => {
       switchTab("settings");
       setTimeout(() => {
@@ -2774,10 +2834,12 @@
     $("cellEditT2Box").style.display = modeKey === "t2" ? "block" : "none";
     $("cellEditT3Box").style.display = modeKey === "t3_cell" ? "block" : "none";
     $("cellEditT3TaskBox").style.display = modeKey === "t3_task" ? "block" : "none";
+    if ($("cellEditT4Box")) $("cellEditT4Box").style.display = modeKey === "t4_row" ? "block" : "none";
 
     if (!db.tableOverrides) {
-      db.tableOverrides = { t1Rows: {}, t1CustomRows: [], t1Footers: {}, t2Cells: {}, t3Cells: {} };
+      db.tableOverrides = { t1Rows: {}, t1CustomRows: [], t1Footers: {}, t2Cells: {}, t3Cells: {}, t4Rows: {} };
     }
+    if (!db.tableOverrides.t4Rows) db.tableOverrides.t4Rows = {};
     if (!Array.isArray(db.tableOverrides.t1CustomRows)) {
       db.tableOverrides.t1CustomRows = [];
     }
@@ -3067,6 +3129,22 @@
       $("inputT1ExtraFooter").value = fOv.extraFooterNote || "";
     }
 
+    // [F] 表4 單日執勤內容編輯（按 Enter 換行）
+    else if (modeKey === "t4_row") {
+      const data = buildTable4Data(currentMonth);
+      let foundRow = null;
+      data.weekGroups.forEach((wg) => {
+        wg.rows.forEach((r) => {
+          if (r.dateStr === itemKey) foundRow = r;
+        });
+      });
+      const autoText = foundRow ? foundRow.autoDescText : "";
+      const curOverride = (db.tableOverrides && db.tableOverrides.t4Rows && db.tableOverrides.t4Rows[itemKey]) || "";
+      modalState.autoTextSnapshot = autoText;
+      $("cellCustomModalTitle").textContent = `⏱️ 表4：${formatDateSlashWithWeekday(itemKey)} 執勤內容編輯`;
+      $("inputT4RowDesc").value = curOverride || autoText;
+    }
+
     $("cellCustomModal").classList.add("open");
   }
 
@@ -3123,6 +3201,8 @@
         delete db.tableOverrides.t1Rows[itemKey];
       } else if (modeKey === "t1_footer" && db.tableOverrides.t1Footers) {
         delete db.tableOverrides.t1Footers[currentMonth];
+      } else if (modeKey === "t4_row" && db.tableOverrides.t4Rows) {
+        delete db.tableOverrides.t4Rows[itemKey];
       }
       saveDatabase(db);
       close();
@@ -3227,6 +3307,14 @@
           formulaOverride: $("inputT1FormulaOverride").value.trim(),
           extraFooterNote: $("inputT1ExtraFooter").value.trim()
         };
+      } else if (modeKey === "t4_row") {
+        if (!db.tableOverrides.t4Rows) db.tableOverrides.t4Rows = {};
+        const descVal = $("inputT4RowDesc").value.trim();
+        if (!descVal || descVal === modalState.autoTextSnapshot.trim()) {
+          delete db.tableOverrides.t4Rows[itemKey];
+        } else {
+          db.tableOverrides.t4Rows[itemKey] = descVal;
+        }
       }
 
       saveDatabase(db);
@@ -4835,10 +4923,15 @@
         monthDriveMins += dayDriveMins;
         monthWorkDays += 1;
 
+        const autoDescText = descLines.join("\n");
+        const t4CustomText = (db.tableOverrides && db.tableOverrides.t4Rows && db.tableOverrides.t4Rows[cell.dateStr]) || "";
+        const finalDescLines = t4CustomText ? t4CustomText.split("\n") : descLines;
+
         rows.push({
           dateStr: cell.dateStr,
           dateLabel: formatDateSlashWithWeekday(cell.dateStr),
-          descLines,
+          descLines: finalDescLines,
+          autoDescText,
           aerialHr: dayAerialHr,
           teachHr: dayTeachHr,
           examHr: dayExamHr,
@@ -4966,7 +5059,7 @@
           tbodyHtml += `
             <tr>
               <td class="t4-col-date">${escapeHtml(r.dateLabel)}</td>
-              <td class="t4-col-desc">${linesHtml}</td>
+              <td class="t4-col-desc t4-editable" data-t4-date="${r.dateStr}" title="點擊可自由編輯執勤內容（按 Enter 可換行）">${linesHtml}</td>
               <td class="t4-col-num">${fmtHr(r.aerialHr)}</td>
               <td class="t4-col-num">${fmtHr(r.teachHr)}</td>
               <td class="t4-col-num">${fmtHr(r.examHr)}</td>
@@ -5034,6 +5127,10 @@
         </tbody>
       </table>
     `;
+
+    paper.querySelectorAll("[data-t4-date]").forEach((td) => {
+      td.addEventListener("click", () => openCellCustomModal("t4_row", td.dataset.t4Date));
+    });
   }
 
   function exportTable4Excel() {

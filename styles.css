@@ -427,34 +427,108 @@ textarea {
   font-size: 1.18rem;
 }
 
+.cat-btn[data-cat="aerial"] {
+  background: var(--cat-btn-aerial-bg, #f8fafc);
+  color: var(--cat-btn-aerial-fg, #475569);
+}
+
+.cat-btn[data-cat="teaching"] {
+  background: var(--cat-btn-teaching-bg, #f8fafc);
+  color: var(--cat-btn-teaching-fg, #475569);
+}
+
+.cat-btn[data-cat="exam"] {
+  background: var(--cat-btn-exam-bg, #f8fafc);
+  color: var(--cat-btn-exam-fg, #475569);
+}
+
+.cat-btn[data-cat="other"] {
+  background: var(--cat-btn-other-bg, #f8fafc);
+  color: var(--cat-btn-other-fg, #475569);
+}
+
+.cat-btn[data-cat="leave"] {
+  background: var(--cat-btn-leave-bg, #f8fafc);
+  color: var(--cat-btn-leave-fg, #475569);
+}
+
 .cat-btn.active[data-cat="aerial"] {
-  background: var(--cat-aerial-soft);
+  background: var(--cat-btn-aerial-active-bg, var(--cat-aerial-soft));
   border-color: var(--cat-aerial);
-  color: var(--cat-aerial);
+  color: var(--cat-btn-aerial-active-fg, var(--cat-aerial));
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
 }
 
 .cat-btn.active[data-cat="teaching"] {
-  background: var(--cat-teaching-soft);
+  background: var(--cat-btn-teaching-active-bg, var(--cat-teaching-soft));
   border-color: var(--cat-teaching);
-  color: #b45309;
+  color: var(--cat-btn-teaching-active-fg, #b45309);
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.22);
 }
 
 .cat-btn.active[data-cat="exam"] {
-  background: var(--cat-exam-soft);
+  background: var(--cat-btn-exam-active-bg, var(--cat-exam-soft));
   border-color: var(--cat-exam);
-  color: var(--cat-exam);
+  color: var(--cat-btn-exam-active-fg, var(--cat-exam));
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.22);
 }
 
 .cat-btn.active[data-cat="other"] {
-  background: var(--cat-other-soft);
+  background: var(--cat-btn-other-active-bg, var(--cat-other-soft));
   border-color: var(--cat-other);
-  color: #1e293b;
+  color: var(--cat-btn-other-active-fg, #1e293b);
+  box-shadow: 0 0 0 2px rgba(71, 85, 105, 0.2);
 }
 
 .cat-btn.active[data-cat="leave"] {
-  background: var(--cat-leave-soft);
+  background: var(--cat-btn-leave-active-bg, var(--cat-leave-soft));
   border-color: var(--cat-leave);
-  color: #3f6212;
+  color: var(--cat-btn-leave-active-fg, #3f6212);
+  box-shadow: 0 0 0 2px rgba(101, 163, 13, 0.22);
+}
+
+.cat-btn-color-panel {
+  display: none;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: var(--radius-md);
+  padding: 9px 10px;
+  margin-bottom: 10px;
+}
+
+.cat-btn-color-panel.open {
+  display: block;
+}
+
+.cat-btn-color-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cat-btn-color-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #334155;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 5px 4px;
+  cursor: pointer;
+}
+
+.cat-btn-color-chip input[type="color"] {
+  width: 28px;
+  height: 22px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
 }
 
 /* 表單元件 (16px 字體確保 iPhone Safari 點擊絕不自動放大跳動！) */
@@ -2502,4 +2576,18 @@ textarea.form-control {
 .record-extra-note-line {
   white-space: pre-line;
   margin-top: 3px;
+}
+
+/* v2.0.0 表4 執勤內容可點擊編輯多行換行 */
+.t4-item-line {
+  white-space: pre-line;
+}
+
+.t4-col-desc.t4-editable {
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.t4-col-desc.t4-editable:hover {
+  background-color: #f0f9ff;
 }

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v1.9.9)
+   C.執勤員的工作派遣與休假管制系統 - 資料結構與範例資料 (data.js v2.0.0)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -76,7 +76,12 @@ const DEFAULT_COLORS = {
   t3TeachPinkBg: "#f4cccc",
   t3TeachGreenBg: "#d1fae5",
   t3TeachPurpleBg: "#e9d5ff",
-  t4TrafficBg: "#e0f2fe"
+  t4TrafficBg: "#e0f2fe",
+  catBtnAerialBg: "#f8fafc",
+  catBtnTeachingBg: "#f8fafc",
+  catBtnExamBg: "#f8fafc",
+  catBtnOtherBg: "#f8fafc",
+  catBtnLeaveBg: "#f8fafc"
 };
 
 const DEFAULT_CATEGORY_ICONS = {
@@ -796,7 +801,8 @@ function normalizeLoadedDb(parsed) {
       t1CustomRows: Array.isArray(ov.t1CustomRows) ? ov.t1CustomRows : [],
       t1Footers: ov.t1Footers || {},
       t2Cells: ov.t2Cells || {},
-      t3Cells: ov.t3Cells || {}
+      t3Cells: ov.t3Cells || {},
+      t4Rows: ov.t4Rows || {}
     }
   };
 }
