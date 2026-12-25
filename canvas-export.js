@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.9.5)
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v1.9.6)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -123,7 +123,18 @@ window.ReportCanvasExporter = (function () {
             const lines = wrapTextLines(tmpCtx, r.customDescText, colDesc - 24);
             return Math.max(54, lines.length * 22 + 16);
           }
-          return Math.max(54, (r.trips ? r.trips.length : 1) * 48 + 12);
+          const trips = r.trips || [];
+          let totalH = 12;
+          trips.forEach((t) => {
+            totalH += 46;
+            if (t.trafficExtraNote && t.trafficNoteShowT1 !== false) {
+              tmpCtx.font = `500 13px ${FONT_FAMILY}`;
+              const extraLines = wrapTextLines(tmpCtx, t.trafficExtraNote, colDesc - 24);
+              totalH += extraLines.length * 19 + 4;
+              tmpCtx.font = `600 14.5px ${FONT_FAMILY}`;
+            }
+          });
+          return Math.max(54, totalH);
         });
 
     const tableBodyH = rowHeights.reduce((a, b) => a + b, 0);
@@ -276,6 +287,17 @@ window.ReportCanvasExporter = (function () {
               ctx.textAlign = "left";
             }
             ty += 46;
+            if (t.trafficExtraNote && t.trafficNoteShowT1 !== false) {
+              ctx.font = `500 13px ${FONT_FAMILY}`;
+              ctx.fillStyle = "#334155";
+              ctx.textAlign = "left";
+              const extraLines = wrapTextLines(ctx, t.trafficExtraNote, colDesc - 24);
+              extraLines.forEach((ln) => {
+                ctx.fillText(ln, padL, ty - 2);
+                ty += 19;
+              });
+              ty += 4;
+            }
           });
         }
 
@@ -590,6 +612,9 @@ window.ReportCanvasExporter = (function () {
           ].filter(Boolean);
           if (t.pilotMain || t.pilotSub) {
             lines.push(`主手:${t.pilotMain || "—"} | 副手:${t.pilotSub || "—"}`);
+          }
+          if (t.aerialExtraNote && t.aerialNoteShowT3 !== false) {
+            lines.push(...wrapTextLines(tmpCtx, t.aerialExtraNote, colW - 12));
           }
           return { type: "centerBox", bg, fg, lines, h: lines.length * 18 + 16 };
         }

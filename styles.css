@@ -2487,3 +2487,19 @@ textarea.form-control {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* v1.9.6 航拍與交通多行補充說明樣式 */
+.t1-trip-extra-note {
+  margin-top: 3px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #334155;
+  white-space: pre-line;
+  text-align: left;
+  line-height: 1.38;
+}
+
+.record-extra-note-line {
+  white-space: pre-line;
+  margin-top: 3px;
+}
