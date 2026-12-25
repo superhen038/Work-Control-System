@@ -1,5 +1,5 @@
 /* ==========================================================================
-   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v2.0.4)
+   iOS Safari / iPhone 15 Pro 原生 Canvas 2D 高畫質報表繪圖與分享引擎 (v2.0.5)
    由 宮驍衛 製作
    ========================================================================== */
 
@@ -119,11 +119,13 @@ window.ReportCanvasExporter = (function () {
     const rowHeights = rowsData.length === 0
       ? [64]
       : rowsData.map((r) => {
+          const etagLines = String(r.etagDisplay || "—").split("\n");
+          const etagH = etagLines.length * 20 + 16;
           if (r.customDescText) {
             const lines = wrapTextLines(tmpCtx, r.customDescText, colDesc - 24);
-            return Math.max(54, lines.length * 22 + 16);
+            return Math.max(54, etagH, lines.length * 22 + 16);
           }
-          return Math.max(54, (r.trips ? r.trips.length : 1) * 48 + 12);
+          return Math.max(54, etagH, (r.trips ? r.trips.length : 1) * 48 + 12);
         });
 
     const tableBodyH = rowHeights.reduce((a, b) => a + b, 0);
@@ -222,7 +224,14 @@ window.ReportCanvasExporter = (function () {
         ctx.textBaseline = "middle";
         ctx.font = `700 15px ${FONT_FAMILY}`;
         ctx.fillText(r.dateLabel, x0 + colDate / 2, curY + rh / 2);
-        ctx.fillText(r.etagDisplay, x1 + colEtag / 2, curY + rh / 2);
+
+        const etagLines = String(r.etagDisplay || "—").split("\n");
+        const etagLineH = 20;
+        const etagStartY = curY + rh / 2 - ((etagLines.length - 1) * etagLineH) / 2;
+        etagLines.forEach((el, ei) => {
+          ctx.fillText(el, x1 + colEtag / 2, etagStartY + ei * etagLineH, colEtag - 10);
+        });
+
         ctx.fillText(r.kmDisplay, x2 + colKm / 2, curY + rh / 2);
 
         ctx.textAlign = "left";

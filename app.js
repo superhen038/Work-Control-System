@@ -1,15 +1,23 @@
 /* ==========================================================================
-   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v2.0.4)
+   C.執勤員的工作派遣與休假管制系統 - 核心互動引擎 (v2.0.5)
    由 宮驍衛 製作 ｜ All Rights Reserved.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const APP_VERSION = "2.0.4";
+  const APP_VERSION = "2.0.5";
   const WHATS_NEW_DISMISSED_KEY = "drone_dispatch_whats_new_dismissed_ver";
 
   const VERSION_CHANGELOG = [
+    {
+      version: "v2.0.5",
+      date: "2026-12-26",
+      items: [
+        "表1 單列編輯視窗中的「eTag 欄內容」改為多行輸入框，支援按 Enter 換行輸入多筆金額或文字備註。",
+        "同步升級表1 eTag 逐行智慧加總引擎（避免換行數字相連誤算，並自動忽略純文字備註行），以及表1網頁、存照片（PNG）與 Excel 的多行排版支援。"
+      ]
+    },
     {
       version: "v2.0.4",
       date: "2026-12-25",
@@ -3805,14 +3813,27 @@
       });
     });
 
-    // 依表上實際顯示之數值進行加總 (讓手動改數字或手動加列都能自動重算！)
+    // 逐行擷取行首金額/公里數進行加總：支援多行輸入如 "182\n25" (=207)，並避免純註解行如 "(第2趟)" 被誤算或字串拼接
+    const sumCellLinesNumeric = (val) => {
+      let sum = 0;
+      String(val || "").split("\n").forEach((rawLine) => {
+        const ln = rawLine.trim();
+        if (!ln || ln === "—" || ln === "-") return;
+        const m = ln.match(/^[$￥＄+]?\s*(\d+(?:,\d{3})*(?:\.\d+)?)(?:\s*(?:元|塊|\$|km|公里))?(?:\s|$|[\(（])/i);
+        if (m) {
+          const n = parseFloat(m[1].replace(/,/g, ""));
+          if (!Number.isNaN(n) && n > 0) sum += n;
+        }
+      });
+      return Math.round(sum * 100) / 100;
+    };
+
+    // 依表上實際顯示之數值進行加總 (讓手動改數字、多行輸入或手動加列都能自動重算！)
     let totalEtag = 0;
     let totalKm = 0;
     rowsData.forEach((r) => {
-      const numE = parseFloat(String(r.etagDisplay).replace(/[^0-9.-]/g, ""));
-      if (!Number.isNaN(numE) && numE > 0) totalEtag += numE;
-      const numK = parseFloat(String(r.kmDisplay).replace(/[^0-9.-]/g, ""));
-      if (!Number.isNaN(numK) && numK > 0) totalKm += numK;
+      totalEtag += sumCellLinesNumeric(r.etagDisplay);
+      totalKm += sumCellLinesNumeric(r.kmDisplay);
     });
 
     totalEtag = Math.round(totalEtag * 100) / 100;
@@ -6372,7 +6393,7 @@
       trs += `
         <tr>
           <td style="border:1px solid #000; text-align:center; font-weight:bold; padding:6px; ${rowBgStyle}">${escapeHtml(r.dateLabel)}</td>
-          <td style="border:1px solid #000; text-align:center; font-weight:bold; background:${colors.t1EtagBg};">${escapeHtml(r.etagDisplay)}</td>
+          <td style="border:1px solid #000; text-align:center; font-weight:bold; background:${colors.t1EtagBg};">${escapeHtml(r.etagDisplay).replace(/\n/g, '<br style="mso-data-placement:same-cell;"/>')}</td>
           <td style="border:1px solid #000; text-align:center; font-weight:bold; background:${colors.t1KmBg};">${escapeHtml(r.kmDisplay)}</td>
           <td style="border:1px solid #000; padding:6px; ${rowBgStyle}">${descLines}</td>
         </tr>
